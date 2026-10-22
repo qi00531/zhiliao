@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import Fastify from 'fastify'
 import fastifyStatic from '@fastify/static'
 import { registerAiRoutes, type AiRouteDependencies } from './routes/ai'
+import { registerIntakeRoutes, type IntakeRouteDependencies } from './routes/intake'
 import { registerRssRoutes, type RssRouteDependencies } from './routes/rss'
 import { createRssScheduler } from './rss/scheduler'
 
@@ -12,6 +13,8 @@ interface AppDependencies extends RssRouteDependencies {
     checkHealth(): Promise<boolean>
   }
   ai?: AiRouteDependencies
+  intake?: IntakeRouteDependencies
+  intakeMaxFileBytes?: number
   analysisWorker?: Lifecycle
   startWorker?: boolean
 }
@@ -20,6 +23,7 @@ export function buildApp(deps: AppDependencies) {
   const app = Fastify({ logger: process.env.NODE_ENV !== 'test' })
   void registerRssRoutes(app, deps)
   if (deps.ai) void registerAiRoutes(app, deps.ai)
+  if (deps.intake) void registerIntakeRoutes(app, deps.intake, deps.intakeMaxFileBytes)
 
   const scheduler = deps.repository.claimDueSources ? createRssScheduler({
     repository: { claimDueSources: deps.repository.claimDueSources.bind(deps.repository) },
@@ -51,10 +55,28 @@ export function buildApp(deps: AppDependencies) {
   app.setErrorHandler((error, _request, reply) => {
     const knownError = error instanceof Error ? error : new Error('服务暂时不可用')
     const candidateCode = (error as { code?: unknown }).code
-    const code = typeof candidateCode === 'string' ? candidateCode : 'INTERNAL_ERROR'
-    const status = code === 'SOURCE_NOT_FOUND' ? 404 : code === '23505' ? 409 : 502
+    const messageCode = /^[A-Z][A-Z0-9_]+$/.test(knownError.message) ? knownError.message : null
+    const code = typeof candidateCode === 'string' ? candidateCode : messageCode ?? 'INTERNAL_ERROR'
+    const statusByCode: Record<string, number> = {
+      SOURCE_NOT_FOUND: 404,
+      '23505': 409,
+      INVALID_URL: 400,
+      UNSUPPORTED_PROTOCOL: 400,
+      URL_CREDENTIALS: 400,
+      PRIVATE_NETWORK_URL: 400,
+      DNS_LOOKUP_FAILED: 424,
+      FETCH_TIMEOUT: 503,
+      FETCH_FAILED: 424,
+      FEED_TOO_LARGE: 413,
+      TOO_MANY_REDIRECTS: 424,
+      UNSUPPORTED_FEED: 422,
+      INVALID_XML: 422,
+      UNSAFE_XML: 422,
+    }
+    const status = statusByCode[code] ?? 500
     const publicCode = code === '23505' ? 'SOURCE_EXISTS' : code
-    void reply.status(status).send({ error: { code: publicCode, message: knownError.message } })
+    const message = code === 'INTERNAL_ERROR' ? '服务暂时不可用' : knownError.message
+    void reply.status(status).send({ error: { code: publicCode, message } })
   })
 
   return app

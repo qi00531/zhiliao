@@ -91,7 +91,7 @@ describeDatabase('complete RSS flow', () => {
     const beforeFailure = await repository.getSource(sourceId)
     status = 500
     const failed = await app.inject({ method: 'POST', url: `/api/rss/sources/${sourceId}/run` })
-    expect(failed.statusCode).toBe(502)
+    expect(failed.statusCode).toBe(503)
     const afterFailure = await repository.getSource(sourceId)
     expect(afterFailure?.etag).toBe(beforeFailure?.etag)
     expect(afterFailure?.etag).toBe('v2')

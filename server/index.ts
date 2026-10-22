@@ -8,6 +8,9 @@ import { createPool } from './db/pool'
 import { createFeedFetcher } from './rss/fetch-feed'
 import { createRssIngestionService } from './rss/ingest'
 import { RssRepository } from './rss/repository'
+import { createWebFetcher } from './intake/fetch-web'
+import { IntakeRepository } from './intake/repository'
+import { createIntakeService } from './intake/service'
 
 const config = readConfig(process.env)
 const pool = createPool(config.databaseUrl)
@@ -18,6 +21,13 @@ const analyzer = config.ai ? createOpenAiCompatibleAnalyzer(config.ai) : null
 const analysisWorker = createAnalysisWorker({ repository: analysisRepository, analyzer, intervalMs: 5_000 })
 const fetchFeed = createFeedFetcher({ timeoutMs: config.fetchTimeoutMs, maxBytes: config.maxFeedBytes })
 const service = createRssIngestionService({ repository, fetchFeed })
+const intakeRepository = new IntakeRepository(pool)
+const fetchWeb = createWebFetcher({ timeoutMs: config.fetchTimeoutMs, maxBytes: config.maxFeedBytes })
+const intake = createIntakeService({
+  repository: intakeRepository,
+  fetchWeb,
+  connectFeed: service.connectFeed,
+})
 const app = buildApp({
   repository,
   service,
@@ -27,6 +37,8 @@ const app = buildApp({
     model: config.ai?.model ?? null,
     requeue: analysisRepository.requeue.bind(analysisRepository),
   },
+  intake,
+  intakeMaxFileBytes: config.maxIntakeFileBytes,
 })
 
 app.addHook('onClose', async () => { await pool.end() })

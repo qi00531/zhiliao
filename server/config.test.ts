@@ -14,6 +14,7 @@ describe('readConfig', () => {
       webOrigin: 'http://127.0.0.1:5173',
       fetchTimeoutMs: 10_000,
       maxFeedBytes: 2_097_152,
+      maxIntakeFileBytes: 10_485_760,
       ai: null,
     })
   })
