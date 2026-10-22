@@ -19,7 +19,7 @@ interface FetcherOptions {
 
 interface ConditionalHeaders { etag?: string | null; lastModified?: string | null }
 
-async function readBounded(response: Response, maxBytes: number) {
+export async function readBounded(response: Response, maxBytes: number) {
   const declared = Number(response.headers.get('content-length'))
   if (Number.isFinite(declared) && declared > maxBytes) throw new FeedFetchError('FEED_TOO_LARGE', 'Feed 内容过大')
   if (!response.body) return ''

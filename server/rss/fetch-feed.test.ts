@@ -1,10 +1,14 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from 'vitest'
-import { createFeedFetcher } from './fetch-feed'
+import { createFeedFetcher, readBounded } from './fetch-feed'
 
 const publicPolicy = { assertPublicHttpUrl: vi.fn(async (url: string) => url) }
 
 describe('fetchFeed', () => {
+  it('exports the bounded reader for other public-resource fetchers', async () => {
+    await expect(readBounded(new Response('shared body'), 20)).resolves.toBe('shared body')
+  })
+
   it('sends conditional headers and returns a bounded response', async () => {
     const request = vi.fn(async (_url: string, init?: RequestInit) => {
       expect(new Headers(init?.headers).get('if-none-match')).toBe('v1')
