@@ -87,18 +87,17 @@ describe('Zhilia demo', () => {
     expect(screen.getByText(/最终作品提交截止调整为/)).toBeVisible()
   })
 
-  it('opens the source drawer and exposes future analysis inputs', async () => {
+  it('opens the unified intake from the existing import entry', async () => {
     const user = userEvent.setup()
     render(<App />)
 
     await user.click(screen.getByRole('button', { name: '导入新信息' }))
 
-    const dialog = screen.getByRole('dialog', { name: '信息输入' })
+    const dialog = screen.getByRole('dialog', { name: '接入信息' })
     expect(dialog).toBeVisible()
-    expect(screen.getByLabelText('当前目标')).toHaveValue(
-      '今天 23:00 前完成一个能参赛的 Demo 和海报',
-    )
-    expect(within(dialog).getByText('黑客松比赛说明.pdf')).toBeInTheDocument()
+    expect(within(dialog).getByLabelText('网址或文字')).toBeVisible()
+    expect(within(dialog).getByLabelText('上传文件')).toBeVisible()
+    expect(within(dialog).queryByRole('button', { name: 'RSS' })).not.toBeInTheDocument()
   })
 
   it('groups poster requirements into one actionable briefing', async () => {
@@ -230,29 +229,22 @@ describe('Zhilia demo', () => {
     expect(within(screen.getByRole('dialog', { name: '来源' })).getByText('图片右上区域 · 12:51')).toBeVisible()
   })
 
-  it('keeps detailed import and opens an independent global quick capture', async () => {
+  it('opens the same intake drawer from the global quick entry', async () => {
     const user = userEvent.setup()
     render(<App />)
 
     expect(screen.getByRole('button', { name: '导入新信息' })).toBeVisible()
     await user.click(screen.getByRole('button', { name: '快速接入' }))
-    const dialog = screen.getByRole('dialog', { name: '快速接入' })
-    expect(within(dialog).getByLabelText('新信息')).toBeVisible()
-    expect(within(dialog).getByText(/当前目标/)).toBeVisible()
-    expect(within(dialog).getByLabelText('上传音频')).toHaveAttribute('accept', 'audio/*')
+    const dialog = screen.getByRole('dialog', { name: '接入信息' })
+    expect(within(dialog).getByLabelText('网址或文字')).toBeVisible()
+    expect(within(dialog).getByLabelText('上传文件')).toHaveAttribute('accept', expect.stringContaining('.pdf'))
   })
 
-  it('opens quick capture by shortcut and simulates voice capture', async () => {
+  it('opens the same intake drawer by shortcut', async () => {
     const user = userEvent.setup()
     render(<App />)
 
     await user.keyboard('{Control>}k{/Control}')
-    const dialog = screen.getByRole('dialog', { name: '快速接入' })
-    await user.click(within(dialog).getByRole('button', { name: '开始语音输入' }))
-    expect(within(dialog).getByRole('button', { name: '结束语音输入' })).toBeVisible()
-    await user.click(within(dialog).getByRole('button', { name: '结束语音输入' }))
-    expect(within(dialog).getByText('已接入一段语音')).toBeVisible()
-    await user.click(within(dialog).getByRole('button', { name: '接入信息' }))
-    expect(within(dialog).getByText('归入：用户记忆与知识库')).toBeVisible()
+    expect(screen.getByRole('dialog', { name: '接入信息' })).toBeVisible()
   })
 })
