@@ -1,5 +1,8 @@
 // @vitest-environment node
 import { randomUUID } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { PoolClient } from 'pg'
 import { createPool } from './pool'
@@ -7,6 +10,20 @@ import { migrate } from './migrate'
 
 const databaseUrl = process.env.TEST_DATABASE_URL
 const describeDatabase = databaseUrl ? describe : describe.skip
+
+describe('information store migration', () => {
+  it('defines generic sources, documents, snapshots, and evidence', async () => {
+    const migrationsDir = join(dirname(fileURLToPath(import.meta.url)), 'migrations')
+    const informationStore = await readFile(join(migrationsDir, '004_information_store.sql'), 'utf8')
+
+    expect(informationStore).toContain('create table information_sources')
+    expect(informationStore).toContain('create table information_documents')
+    expect(informationStore).toContain('create table information_snapshots')
+    expect(informationStore).toContain('create table information_evidence')
+    expect(informationStore).toContain('unique (workspace_id, canonical_key)')
+    expect(informationStore).toContain('content_sha256')
+  })
+})
 
 describeDatabase('RSS database schema', () => {
   const pool = databaseUrl ? createPool(databaseUrl) : null
