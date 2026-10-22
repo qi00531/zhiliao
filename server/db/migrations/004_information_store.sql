@@ -41,3 +41,5 @@ create table information_evidence (
 create index information_documents_source_idx on information_documents (source_id);
 create index information_snapshots_document_idx on information_snapshots (document_id, captured_at desc);
 create index information_evidence_snapshot_idx on information_evidence (snapshot_id);
+create unique index information_evidence_identity_idx
+  on information_evidence (snapshot_id, coalesce(source_url, ''), locator);
