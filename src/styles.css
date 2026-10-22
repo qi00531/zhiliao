@@ -215,6 +215,27 @@ main { width: min(100% - 40px, 1160px); margin: 0 auto; }
 .rss-connected svg { color: #52655a; }
 .rss-connected strong { font-size: 17px; font-weight: 500; }
 .rss-connected button { padding: 9px 0; color: #52655a; background: transparent; border: 0; cursor: pointer; }
+.intake-drawer { display: flex; flex-direction: column; }
+.intake-input { display: grid; gap: 10px; }
+.intake-input > span { color: var(--muted); font-size: 12px; }
+.intake-input textarea { width: 100%; min-height: 150px; padding: 15px 0; resize: vertical; color: var(--ink); background: transparent; border: 0; border-bottom: 1px solid var(--hairline); outline: none; font: inherit; font-size: 15px; line-height: 1.75; }
+.intake-input textarea:focus { border-color: #59695f; }
+.intake-input textarea:disabled { color: #99988e; }
+.intake-file { display: flex; min-height: 44px; align-items: center; gap: 10px; margin-top: 16px; color: #62645c; border-bottom: 1px solid var(--hairline); cursor: pointer; font-size: 13px; }
+.intake-file input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.intake-range { margin-top: 18px; color: var(--muted); font-size: 12px; }
+.intake-range summary, .intake-error summary { cursor: pointer; }
+.intake-range label { display: flex; align-items: center; gap: 7px; margin-top: 11px; color: var(--ink); }
+.intake-error { margin-top: 18px; color: #8b4036; font-size: 12px; }
+.intake-error details { margin-top: 9px; color: var(--muted); }
+.intake-error code { display: block; margin-top: 7px; font-size: 11px; }
+.intake-result { display: grid; justify-items: start; gap: 14px; margin-top: 36px; }
+.intake-result svg { color: #52655a; }
+.intake-result strong { font-family: 'Source Han Serif SC', 'Songti SC', 'STSong', serif; font-size: 20px; font-weight: 600; }
+.intake-result span { max-width: 100%; overflow-wrap: anywhere; color: var(--muted); font-size: 13px; }
+.intake-result button { min-height: 40px; padding: 8px 0; color: #52655a; background: transparent; border: 0; cursor: pointer; }
+.intake-submit { min-height: 44px; }
+.intake-submit:disabled { cursor: not-allowed; }
 .rss-item__summary { max-width: 640px; margin: 14px 0 0; color: var(--muted); font-size: 12px; line-height: 1.75; }
 .rss-source-setting { padding: 14px 0; border-bottom: 1px solid var(--hairline); }
 .rss-source-setting__main { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; }
