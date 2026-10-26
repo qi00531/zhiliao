@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { classifyFile, classifyTextInput } from './classify'
 import { discoverFeedUrl } from './discover-feed'
-import type { SnapshotInput } from './repository'
+import type { SnapshotInput } from '../information/repository'
 import type { IntakeResult } from './types'
 import { parseFeed } from '../rss/parse-feed'
 import { sha256 } from '../rss/fingerprint'
