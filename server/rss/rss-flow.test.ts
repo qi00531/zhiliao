@@ -3,10 +3,11 @@ import { createServer, type Server } from 'node:http'
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { buildApp } from '../app'
-import { AnalysisRepository } from '../ai/repository'
-import { createAnalysisWorker } from '../ai/worker'
+import { AnalysisRepository } from '../analysis/repository'
+import { createAnalysisWorker } from '../analysis/worker'
 import { migrate } from '../db/migrate'
 import { createPool } from '../db/pool'
+import { InformationRepository } from '../information/repository'
 import { createFeedFetcher } from './fetch-feed'
 import { createRssIngestionService } from './ingest'
 import { RssRepository } from './repository'
@@ -45,6 +46,7 @@ describeDatabase('complete RSS flow', () => {
 
   afterAll(async () => {
     await pool!.query('delete from rss_sources where workspace_id=$1', [workspaceId])
+    await pool!.query('delete from information_sources where workspace_id=$1', [workspaceId])
     await pool!.end()
     await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()))
   })
@@ -57,11 +59,14 @@ describeDatabase('complete RSS flow', () => {
       timeoutMs: 2_000,
       maxBytes: 1_000_000,
     })
-    const service = createRssIngestionService({ repository, fetchFeed })
+    const service = createRssIngestionService({ repository, fetchFeed, information: new InformationRepository(pool!, workspaceId) })
     const analysisRepository = new AnalysisRepository(pool!, workspaceId)
     const analysisWorker = createAnalysisWorker({
       repository: analysisRepository,
-      analyzer: { analyze: async () => ({ summary: '摘要', relevance: 'high', reason: '相关', model: 'fixture-model' }) },
+      analyzer: { analyze: async () => ({
+        summary: '摘要', categories: ['测试'], reusable: true, topicSuggestion: '测试主题',
+        relationReason: '相关', evidenceRefs: [{ start: 0, end: 2 }], model: 'fixture-model',
+      }) },
       intervalMs: 1_000,
     })
     const app = buildApp({ repository, service, startWorker: false })
@@ -91,7 +96,7 @@ describeDatabase('complete RSS flow', () => {
     const beforeFailure = await repository.getSource(sourceId)
     status = 500
     const failed = await app.inject({ method: 'POST', url: `/api/rss/sources/${sourceId}/run` })
-    expect(failed.statusCode).toBe(503)
+    expect(failed.statusCode).toBe(424)
     const afterFailure = await repository.getSource(sourceId)
     expect(afterFailure?.etag).toBe(beforeFailure?.etag)
     expect(afterFailure?.etag).toBe('v2')

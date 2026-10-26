@@ -11,6 +11,7 @@ import { RssRepository } from './rss/repository'
 import { createWebFetcher } from './intake/fetch-web'
 import { IntakeRepository } from './intake/repository'
 import { createIntakeService } from './intake/service'
+import { InformationRepository } from './information/repository'
 
 const config = readConfig(process.env)
 const pool = createPool(config.databaseUrl)
@@ -20,7 +21,8 @@ const analysisRepository = new AnalysisRepository(pool)
 const analyzer = config.ai ? createOpenAiCompatibleAnalyzer(config.ai) : null
 const analysisWorker = createAnalysisWorker({ repository: analysisRepository, analyzer, intervalMs: 5_000 })
 const fetchFeed = createFeedFetcher({ timeoutMs: config.fetchTimeoutMs, maxBytes: config.maxFeedBytes })
-const service = createRssIngestionService({ repository, fetchFeed })
+const informationRepository = new InformationRepository(pool)
+const service = createRssIngestionService({ repository, fetchFeed, information: informationRepository })
 const intakeRepository = new IntakeRepository(pool)
 const fetchWeb = createWebFetcher({ timeoutMs: config.fetchTimeoutMs, maxBytes: config.maxFeedBytes })
 const intake = createIntakeService({

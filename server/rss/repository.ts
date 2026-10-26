@@ -77,7 +77,6 @@ export class RssRepository {
     if (!result.rowCount) return null
     await this.insertRevision(target, id, item)
     await this.insertEvidence(target, id, sourceId, item)
-    await target.query('insert into rss_item_analysis (item_id) values ($1) on conflict (item_id) do nothing', [id])
     return id
   }
 
@@ -113,9 +112,10 @@ export class RssRepository {
     )
     await this.insertRevision(target, id, item)
     await this.insertEvidence(target, id, sourceId, item)
-    await target.query(`insert into rss_item_analysis (item_id, status, attempt_count, next_attempt_at, updated_at)
-      values ($1, 'pending', 0, now(), now()) on conflict (item_id) do update set
-      status='pending', attempt_count=0, next_attempt_at=now(), last_error_code=null, last_error_message=null, updated_at=now()`, [id])
+  }
+
+  async setItemSnapshot(target: Queryable, itemId: string, snapshotId: string) {
+    await target.query('update rss_items set snapshot_id=$2 where id=$1', [itemId, snapshotId])
   }
 
   private async insertRevision(target: Queryable, itemId: string, item: NormalizedFeedItem) {
@@ -219,11 +219,12 @@ export class RssRepository {
   async getItemWithEvidence(id: string) {
     const item = await this.pool.query(
       `select i.id, i.title, i.url, i.summary_text, i.published_at, i.first_seen_at, i.initial_import,
-       s.id source_id, s.title source_title, a.status analysis_status, a.summary analysis_summary,
-       a.relevance analysis_relevance, a.reason analysis_reason, a.model analysis_model,
-       a.last_error_code analysis_error_code, a.last_error_message analysis_error_message, a.completed_at analysis_completed_at
+       s.id source_id, s.title source_title, j.status analysis_status, a.summary analysis_summary,
+       a.relation_reason analysis_reason, a.model analysis_model,
+       j.last_error_code analysis_error_code, j.last_error_message analysis_error_message, a.completed_at analysis_completed_at
        from rss_items i join rss_sources s on s.id=i.source_id
-       left join rss_item_analysis a on a.item_id=i.id
+       left join content_analysis_jobs j on j.snapshot_id=i.snapshot_id
+       left join content_analyses a on a.snapshot_id=i.snapshot_id
        where i.id=$1 and s.workspace_id=$2`, [id, this.workspaceId],
     )
     if (!item.rowCount) return null
@@ -236,7 +237,7 @@ export class RssRepository {
       publishedAt: row.published_at, firstSeenAt: row.first_seen_at, initialImport: row.initial_import,
       sourceId: row.source_id, sourceTitle: row.source_title,
       analysis: row.analysis_status ? {
-        status: row.analysis_status, summary: row.analysis_summary, relevance: row.analysis_relevance,
+        status: row.analysis_status, summary: row.analysis_summary, relevance: 'unknown',
         reason: row.analysis_reason, model: row.analysis_model, lastErrorCode: row.analysis_error_code,
         lastErrorMessage: row.analysis_error_message, completedAt: row.analysis_completed_at,
       } : null,
