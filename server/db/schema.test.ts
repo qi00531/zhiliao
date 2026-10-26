@@ -23,6 +23,18 @@ describe('information store migration', () => {
     expect(informationStore).toContain('unique (workspace_id, canonical_key)')
     expect(informationStore).toContain('content_sha256')
   })
+
+  it('defines unified analysis jobs and confirmed knowledge topics', async () => {
+    const migrationsDir = join(dirname(fileURLToPath(import.meta.url)), 'migrations')
+    const unified = await readFile(join(migrationsDir, '005_unified_analysis.sql'), 'utf8')
+
+    expect(unified).toContain('create table content_analysis_jobs')
+    expect(unified).toContain('create table content_analyses')
+    expect(unified).toContain('create table knowledge_topics')
+    expect(unified).toContain('create table knowledge_topic_sources')
+    expect(unified).toContain('create table knowledge_topic_relations')
+    expect(unified).toContain('snapshot_id uuid not null references information_snapshots')
+  })
 })
 
 describeDatabase('RSS database schema', () => {
