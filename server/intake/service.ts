@@ -43,7 +43,10 @@ function fileHash(bytes: Buffer) {
 export function createIntakeService(deps: Dependencies) {
   async function save(input: SnapshotInput, result: Omit<IntakeResult, 'id' | 'sourceId'>) {
     const stored = await deps.repository.saveSnapshot(input)
-    return { ...result, id: stored.snapshotId, sourceId: stored.sourceId }
+    return {
+      ...result, id: stored.snapshotId, sourceId: stored.sourceId,
+      analysisStatus: input.contentText.trim() ? 'pending' as const : 'waiting_for_parser' as const,
+    }
   }
 
   async function intakeText(raw: string, initialMode: InitialMode): Promise<IntakeResult> {

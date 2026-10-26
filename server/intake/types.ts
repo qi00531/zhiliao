@@ -8,6 +8,7 @@ export interface IntakeResult {
   title: string
   message: string
   sourceId?: string
+  analysisStatus?: 'pending' | 'waiting_for_parser'
 }
 
 export type IntakeErrorCode =

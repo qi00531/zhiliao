@@ -29,13 +29,13 @@ function multipartFile(name: string, contentType: string, content: string) {
 describe('intake routes', () => {
   it('accepts text or URL input through one endpoint', async () => {
     const intake = {
-      intakeText: vi.fn(async () => ({ id: 'snapshot-1', kind: 'text' as const, status: 'saved' as const, title: '结论', message: '已保存文字' })),
+      intakeText: vi.fn(async () => ({ id: 'snapshot-1', kind: 'text' as const, status: 'saved' as const, title: '结论', message: '已保存文字', analysisStatus: 'pending' as const })),
       intakeFile: vi.fn(async () => ({ id: 'unused', kind: 'file' as const, status: 'saved' as const, title: '', message: '' })),
     }
     const app = buildApp({ ...base(intake), startWorker: false })
     const response = await app.inject({ method: 'POST', url: '/api/intake', payload: { value: '结论', initialMode: 'from-now' } })
     expect(response.statusCode).toBe(201)
-    expect(response.json()).toMatchObject({ kind: 'text', status: 'saved' })
+    expect(response.json()).toMatchObject({ kind: 'text', status: 'saved', analysisStatus: 'pending' })
     expect(intake.intakeText).toHaveBeenCalledWith('结论', 'from-now')
     await app.close()
   })
@@ -68,12 +68,13 @@ describe('intake routes', () => {
   it('streams one supported file to the intake service', async () => {
     const intake = {
       intakeText: vi.fn(async () => ({ id: 'unused', kind: 'text' as const, status: 'saved' as const, title: '', message: '' })),
-      intakeFile: vi.fn(async () => ({ id: 'snapshot-1', kind: 'file' as const, status: 'saved' as const, title: 'brief.pdf', message: '已保存文件' })),
+      intakeFile: vi.fn(async () => ({ id: 'snapshot-1', kind: 'file' as const, status: 'saved' as const, title: 'brief.pdf', message: '已保存文件', analysisStatus: 'waiting_for_parser' as const })),
     }
     const app = buildApp({ ...base(intake), startWorker: false })
     const multipart = multipartFile('brief.pdf', 'application/pdf', 'pdf body')
     const response = await app.inject({ method: 'POST', url: '/api/intake/file', payload: multipart.body, headers: multipart.headers })
     expect(response.statusCode).toBe(201)
+    expect(response.json()).toMatchObject({ analysisStatus: 'waiting_for_parser' })
     expect(intake.intakeFile).toHaveBeenCalledWith(expect.objectContaining({ name: 'brief.pdf', mimeType: 'application/pdf', bytes: Buffer.from('pdf body') }))
     await app.close()
   })

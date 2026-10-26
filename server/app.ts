@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import Fastify from 'fastify'
 import fastifyStatic from '@fastify/static'
 import { registerAiRoutes, type AiRouteDependencies } from './routes/ai'
+import { registerAnalysisRoutes, type AnalysisRouteDependencies } from './routes/analysis'
 import { registerIntakeRoutes, type IntakeRouteDependencies } from './routes/intake'
 import { registerRssRoutes, type RssRouteDependencies } from './routes/rss'
 import { createRssScheduler } from './rss/scheduler'
@@ -13,6 +14,7 @@ interface AppDependencies extends RssRouteDependencies {
     checkHealth(): Promise<boolean>
   }
   ai?: AiRouteDependencies
+  analysis?: AnalysisRouteDependencies
   intake?: IntakeRouteDependencies
   intakeMaxFileBytes?: number
   analysisWorker?: Lifecycle
@@ -23,6 +25,7 @@ export function buildApp(deps: AppDependencies) {
   const app = Fastify({ logger: process.env.NODE_ENV !== 'test' })
   void registerRssRoutes(app, deps)
   if (deps.ai) void registerAiRoutes(app, deps.ai)
+  if (deps.analysis) void registerAnalysisRoutes(app, deps.analysis)
   if (deps.intake) void registerIntakeRoutes(app, deps.intake, deps.intakeMaxFileBytes)
 
   const scheduler = deps.repository.claimDueSources ? createRssScheduler({
