@@ -13,6 +13,8 @@ import { createWebFetcher } from './intake/fetch-web'
 import { IntakeRepository } from './intake/repository'
 import { createIntakeService } from './intake/service'
 import { InformationRepository } from './information/repository'
+import { KnowledgeRepository } from './knowledge/repository'
+import { createKnowledgeService } from './knowledge/service'
 
 const config = readConfig(process.env)
 const pool = createPool(config.databaseUrl)
@@ -24,6 +26,7 @@ const analyzer = config.ai ? createOpenAiCompatibleAnalyzer(config.ai) : null
 const analysisWorker = createAnalysisWorker({ repository: analysisRepository, analyzer, intervalMs: 5_000 })
 const fetchFeed = createFeedFetcher({ timeoutMs: config.fetchTimeoutMs, maxBytes: config.maxFeedBytes })
 const informationRepository = new InformationRepository(pool)
+const knowledge = createKnowledgeService(new KnowledgeRepository(pool))
 const service = createRssIngestionService({ repository, fetchFeed, information: informationRepository })
 const intakeRepository = new IntakeRepository(pool)
 const fetchWeb = createWebFetcher({ timeoutMs: config.fetchTimeoutMs, maxBytes: config.maxFeedBytes })
@@ -45,6 +48,7 @@ const app = buildApp({
     getSnapshotAnalysis: analysisRepository.getSnapshotAnalysis.bind(analysisRepository),
     requeueSnapshot: analysisRepository.requeueSnapshot.bind(analysisRepository),
   },
+  knowledge,
   intake,
   intakeMaxFileBytes: config.maxIntakeFileBytes,
 })
