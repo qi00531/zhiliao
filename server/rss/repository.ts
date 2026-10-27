@@ -254,6 +254,14 @@ export class RssRepository {
     }
   }
 
+  async getItemSnapshotId(id: string) {
+    const result = await this.pool.query(
+      `select i.snapshot_id from rss_items i join rss_sources s on s.id=i.source_id
+       where i.id=$1 and s.workspace_id=$2`, [id, this.workspaceId],
+    )
+    return result.rows[0]?.snapshot_id as string | null | undefined ?? null
+  }
+
   async updateSourceSettings(id: string, input: { status?: 'active' | 'paused'; frequency?: 'adaptive' | 'immediate' | 'daily' | 'weekly' | 'manual' }) {
     const result = await this.pool.query(
       `update rss_sources set status=coalesce($3,status), frequency=coalesce($4,frequency),

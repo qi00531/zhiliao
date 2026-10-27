@@ -8,6 +8,8 @@ import { createAnalysisWorker } from '../analysis/worker'
 import { migrate } from '../db/migrate'
 import { createPool } from '../db/pool'
 import { InformationRepository } from '../information/repository'
+import { KnowledgeRepository } from '../knowledge/repository'
+import { createKnowledgeService } from '../knowledge/service'
 import { createFeedFetcher } from './fetch-feed'
 import { createRssIngestionService } from './ingest'
 import { RssRepository } from './repository'
@@ -61,6 +63,7 @@ describeDatabase('complete RSS flow', () => {
     })
     const service = createRssIngestionService({ repository, fetchFeed, information: new InformationRepository(pool!, workspaceId) })
     const analysisRepository = new AnalysisRepository(pool!, workspaceId)
+    const knowledge = createKnowledgeService(new KnowledgeRepository(pool!, workspaceId))
     const analysisWorker = createAnalysisWorker({
       repository: analysisRepository,
       analyzer: { analyze: async () => ({
@@ -69,7 +72,7 @@ describeDatabase('complete RSS flow', () => {
       }) },
       intervalMs: 1_000,
     })
-    const app = buildApp({ repository, service, startWorker: false })
+    const app = buildApp({ repository, service, knowledge, startWorker: false })
 
     const connected = await app.inject({ method: 'POST', url: '/api/rss/sources', payload: {
       url: 'http://feed.test/feed.xml', initialMode: 'latest-20',
@@ -92,6 +95,14 @@ describeDatabase('complete RSS flow', () => {
     const analyzed = (await app.inject({ method: 'GET', url: `/api/rss/items/${items[0].id}` })).json()
     expect(analyzed.analysis).toMatchObject({ status: 'completed', summary: '摘要', model: 'fixture-model' })
     expect(analyzed.evidence[0]).toMatchObject({ url: 'http://feed.test/23' })
+
+    expect((await app.inject({ method: 'GET', url: '/api/knowledge/topics' })).json().topics).toHaveLength(0)
+    const confirmed = await app.inject({ method: 'POST', url: '/api/knowledge/confirm', payload: { snapshotId: items[0].snapshotId } })
+    expect(confirmed.statusCode).toBe(201)
+    expect(confirmed.json()).toMatchObject({ title: '测试主题', sourceCount: 1 })
+    expect(confirmed.json().sources[0]).toMatchObject({ sourceUrl: 'http://feed.test/23', locator: 'RSS 条目' })
+    const repeated = await app.inject({ method: 'POST', url: '/api/knowledge/confirm', payload: { snapshotId: items[0].snapshotId } })
+    expect(repeated.json()).toMatchObject({ sourceCount: 1 })
 
     const beforeFailure = await repository.getSource(sourceId)
     status = 500
