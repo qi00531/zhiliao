@@ -14,6 +14,8 @@ import { createIntakeService } from './intake/service'
 import { InformationRepository } from './information/repository'
 import { KnowledgeRepository } from './knowledge/repository'
 import { createKnowledgeService } from './knowledge/service'
+import { CollectionRepository } from './collections/repository'
+import { createCollectionService } from './collections/service'
 
 const config = readConfig(process.env)
 const pool = createPool(config.databaseUrl)
@@ -25,6 +27,7 @@ const analysisWorker = createAnalysisWorker({ repository: analysisRepository, an
 const fetchFeed = createFeedFetcher({ timeoutMs: config.fetchTimeoutMs, maxBytes: config.maxFeedBytes })
 const informationRepository = new InformationRepository(pool)
 const knowledge = createKnowledgeService(new KnowledgeRepository(pool))
+const collections = createCollectionService(new CollectionRepository(pool))
 const service = createRssIngestionService({ repository, fetchFeed, information: informationRepository })
 const intakeRepository = new IntakeRepository(pool)
 const fetchWeb = createWebFetcher({ timeoutMs: config.fetchTimeoutMs, maxBytes: config.maxFeedBytes })
@@ -52,6 +55,7 @@ const app = buildApp({
   knowledge,
   intake,
   intakeMaxFileBytes: config.maxIntakeFileBytes,
+  collections: config.collectionIngestKey ? { service: collections, installationKey: config.collectionIngestKey } : undefined,
 })
 
 app.addHook('onClose', async () => { await pool.end() })

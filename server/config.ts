@@ -12,6 +12,7 @@ const configSchema = z.object({
   AI_API_KEY: z.string().min(1).optional(),
   AI_MODEL: z.string().min(1).optional(),
   AI_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
+  COLLECTION_INGEST_KEY: z.string().min(16).optional(),
 }).superRefine((value, context) => {
   const configured = [value.AI_BASE_URL, value.AI_API_KEY, value.AI_MODEL].filter(Boolean).length
   if (configured > 0 && configured < 3) context.addIssue({
@@ -31,6 +32,7 @@ export function readConfig(env: NodeJS.ProcessEnv) {
     fetchTimeoutMs: value.RSS_FETCH_TIMEOUT_MS,
     maxFeedBytes: value.RSS_MAX_BYTES,
     maxIntakeFileBytes: value.INTAKE_MAX_FILE_BYTES,
+    collectionIngestKey: value.COLLECTION_INGEST_KEY ?? null,
     ai: value.AI_BASE_URL && value.AI_API_KEY && value.AI_MODEL ? {
       baseUrl: value.AI_BASE_URL,
       apiKey: value.AI_API_KEY,

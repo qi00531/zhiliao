@@ -15,6 +15,7 @@ describe('readConfig', () => {
       fetchTimeoutMs: 10_000,
       maxFeedBytes: 2_097_152,
       maxIntakeFileBytes: 10_485_760,
+      collectionIngestKey: null,
       ai: null,
     })
   })

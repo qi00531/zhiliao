@@ -35,6 +35,15 @@ describe('information store migration', () => {
     expect(unified).toContain('create table knowledge_topic_relations')
     expect(unified).toContain('snapshot_id uuid not null references information_snapshots')
   })
+
+  it('defines collection monitoring and task chains', async () => {
+    const migrationsDir = join(dirname(fileURLToPath(import.meta.url)), 'migrations')
+    const sql = await readFile(join(migrationsDir, '006_collection_monitoring.sql'), 'utf8')
+    expect(sql).toContain('create table collection_sources')
+    expect(sql).toContain('create table collection_items')
+    expect(sql).toContain('create table task_chains')
+    expect(sql).toContain('create table activity_events')
+  })
 })
 
 describeDatabase('RSS database schema', () => {
