@@ -30,4 +30,18 @@ describe('RSS homepage items', () => {
     await user.click(screen.getByRole('button', { name: '查看来源：A real update' }))
     expect(onEvidence).toHaveBeenCalledWith(items[0])
   })
+
+  it('offers knowledge confirmation only for completed reusable analysis', async () => {
+    const user = userEvent.setup()
+    const onSaveKnowledge = vi.fn(async () => undefined)
+    const analyzed = {
+      ...items[0], snapshotId: 'snapshot-1',
+      analysis: { status: 'completed' as const, summary: '简短摘要', reusable: true, topicSuggestion: '变化检测' },
+    }
+    render(<RssItems items={[analyzed]} onEvidence={vi.fn()} onSaveKnowledge={onSaveKnowledge} />)
+    await user.click(screen.getByRole('button', { name: '查看详情' }))
+    expect(screen.getByText('简短摘要')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: '保存相关知识' }))
+    expect(onSaveKnowledge).toHaveBeenCalledWith(analyzed)
+  })
 })

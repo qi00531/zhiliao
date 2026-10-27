@@ -15,6 +15,7 @@ export interface RssSourceDto {
 export interface RssItemDto {
   id: string
   sourceId: string
+  snapshotId?: string | null
   sourceTitle: string
   title: string
   url: string | null
@@ -22,6 +23,12 @@ export interface RssItemDto {
   publishedAt: string | null
   firstSeenAt: string
   initialImport: boolean
+  analysis?: {
+    status: 'pending' | 'processing' | 'completed' | 'failed' | 'not_configured' | 'waiting_for_parser'
+    summary: string | null
+    reusable: boolean | null
+    topicSuggestion: string | null
+  } | null
 }
 
 export interface RssEvidenceDto {

@@ -189,16 +189,23 @@ export class RssRepository {
     const sourceFilter = sourceId ? 'and i.source_id=$2' : ''
     if (sourceId) values.push(sourceId)
     const result = await this.pool.query(
-      `select i.id, i.source_id, i.title, i.url, i.summary_text, i.published_at, i.first_seen_at,
-       i.initial_import, s.title source_title
+      `select i.id, i.source_id, i.snapshot_id, i.title, i.url, i.summary_text, i.published_at, i.first_seen_at,
+       i.initial_import, s.title source_title,j.status analysis_status,a.summary analysis_summary,
+       a.reusable analysis_reusable,a.topic_suggestion analysis_topic_suggestion
        from rss_items i join rss_sources s on s.id=i.source_id
+       left join content_analysis_jobs j on j.snapshot_id=i.snapshot_id
+       left join content_analyses a on a.snapshot_id=i.snapshot_id
        where s.workspace_id=$1 and i.visible_on_home ${sourceFilter}
        order by coalesce(i.published_at,i.first_seen_at) desc`, values,
     )
     return result.rows.map((row) => ({
-      id: row.id, sourceId: row.source_id, sourceTitle: row.source_title, title: row.title,
+      id: row.id, sourceId: row.source_id, snapshotId: row.snapshot_id, sourceTitle: row.source_title, title: row.title,
       url: row.url, summaryText: row.summary_text, publishedAt: row.published_at,
       firstSeenAt: row.first_seen_at, initialImport: row.initial_import,
+      analysis: row.analysis_status ? {
+        status: row.analysis_status, summary: row.analysis_summary, reusable: row.analysis_reusable,
+        topicSuggestion: row.analysis_topic_suggestion,
+      } : null,
     }))
   }
 

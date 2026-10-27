@@ -237,6 +237,16 @@ main { width: min(100% - 40px, 1160px); margin: 0 auto; }
 .intake-submit { min-height: 44px; }
 .intake-submit:disabled { cursor: not-allowed; }
 .rss-item__summary { max-width: 640px; margin: 14px 0 0; color: var(--muted); font-size: 12px; line-height: 1.75; }
+.rss-item__detail { margin-top: 10px; }
+.knowledge-save { margin-top: 10px; padding: 0; border: 0; color: var(--ink); background: transparent; font: inherit; font-size: 12px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.knowledge-save:disabled { opacity: .48; cursor: wait; }
+.briefing--real { max-width: 860px; margin: 0 auto; }
+.empty-briefing, .knowledge-empty { display: grid; gap: 7px; padding: 34px 0; color: var(--muted); }
+.empty-briefing strong, .knowledge-empty strong { color: var(--ink); font-family: var(--serif); font-size: 18px; font-weight: 500; }
+.empty-briefing span, .knowledge-empty span { font-size: 13px; }
+.knowledge-sources { margin-top: 28px; border-top: 1px solid var(--line); }
+.knowledge-sources > summary { padding: 14px 0; color: var(--muted); font-size: 12px; cursor: pointer; list-style: none; }
+.knowledge-sources > summary::-webkit-details-marker { display: none; }
 .rss-source-setting { padding: 14px 0; border-bottom: 1px solid var(--hairline); }
 .rss-source-setting__main { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 12px; }
 .rss-source-setting__main > span { display: flex; min-width: 0; flex-direction: column; gap: 4px; }

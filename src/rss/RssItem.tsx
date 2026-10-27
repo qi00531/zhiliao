@@ -6,8 +6,15 @@ const itemTime = (item: RssItemDto) => new Intl.DateTimeFormat('zh-CN', {
   month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
 }).format(new Date(item.publishedAt ?? item.firstSeenAt))
 
-export function RssItem({ item, onEvidence }: { item: RssItemDto; onEvidence: (item: RssItemDto) => void }) {
+export function RssItem({ item, onEvidence, onSaveKnowledge }: { item: RssItemDto; onEvidence: (item: RssItemDto) => void; onSaveKnowledge?: (item: RssItemDto) => Promise<void> }) {
   const [open, setOpen] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const canSave = item.snapshotId && item.analysis?.status === 'completed' && item.analysis.reusable
+  const save = async () => {
+    if (!onSaveKnowledge || !canSave || saving) return
+    setSaving(true)
+    try { await onSaveKnowledge(item) } finally { setSaving(false) }
+  }
   return <article className="signal signal--new rss-item" data-testid="rss-item">
     <div className="signal__rail" aria-hidden="true"><span>+</span></div>
     <div className="signal__body">
@@ -17,7 +24,10 @@ export function RssItem({ item, onEvidence }: { item: RssItemDto; onEvidence: (i
         {item.summaryText && <button className="text-action" aria-expanded={open} aria-label="查看详情" onClick={() => setOpen(!open)}>查看详情<ChevronDown className={open ? 'is-open' : ''} size={14} /></button>}
         <button className="text-action text-action--evidence" aria-label={`查看来源：${item.title}`} onClick={() => onEvidence(item)}><Link2 size={14} />查看来源</button>
       </div>
-      {open && <p className="rss-item__summary">{item.summaryText}</p>}
+      {open && <div className="rss-item__detail">
+        <p className="rss-item__summary">{item.analysis?.summary ?? item.summaryText}</p>
+        {canSave && <button className="knowledge-save" disabled={saving} onClick={() => { void save() }}>{saving ? '正在保存…' : '保存相关知识'}</button>}
+      </div>}
     </div>
   </article>
 }
