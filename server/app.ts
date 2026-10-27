@@ -9,6 +9,8 @@ import { registerIntakeRoutes, type IntakeRouteDependencies } from './routes/int
 import { registerRssRoutes, type RssRouteDependencies } from './routes/rss'
 import { createRssScheduler } from './rss/scheduler'
 import { registerCollectionRoutes, type CollectionRouteDependencies } from './routes/collections'
+import { registerGoalRoutes } from './routes/goals'
+import type { GoalService } from './goals/service'
 
 interface Lifecycle { start(): void; stop(): void }
 interface AppDependencies extends RssRouteDependencies {
@@ -23,6 +25,7 @@ interface AppDependencies extends RssRouteDependencies {
   intakeMaxFileBytes?: number
   analysisWorker?: Lifecycle
   collections?: CollectionRouteDependencies
+  goals?: GoalService
   startWorker?: boolean
 }
 
@@ -34,6 +37,7 @@ export function buildApp(deps: AppDependencies) {
   if (deps.knowledge) void registerKnowledgeRoutes(app, deps.knowledge)
   if (deps.intake) void registerIntakeRoutes(app, deps.intake, deps.intakeMaxFileBytes)
   if (deps.collections) void registerCollectionRoutes(app, deps.collections)
+  if (deps.goals) void registerGoalRoutes(app, deps.goals)
 
   const scheduler = deps.repository.claimDueSources ? createRssScheduler({
     repository: { claimDueSources: deps.repository.claimDueSources.bind(deps.repository) },
