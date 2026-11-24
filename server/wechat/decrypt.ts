@@ -36,6 +36,7 @@ export interface DecryptedDatabaseSet {
   walFrames: number
   walCommitted: number
   perDatabase: WechatDecryptResult[]
+  mode: 'full' | 'incremental'
 }
 
 export interface DecryptedValidation {
@@ -130,6 +131,7 @@ export async function decryptDatabaseSet(
     walFrames: results.reduce((total, result) => total + result.walFrames, 0),
     walCommitted: results.reduce((total, result) => total + result.walCommitted, 0),
     perDatabase: results,
+    mode: results.every((result) => result.mode === 'incremental') ? 'incremental' : 'full',
   }
 }
 

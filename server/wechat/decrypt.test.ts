@@ -80,6 +80,7 @@ describe('decryptDatabaseSet', () => {
     expect(plain.contact).toBe(join(output, 'contact.db'))
     expect(plain.session).toBe(join(output, 'session.db'))
     expect(plain.messages).toEqual([join(output, 'message_0.db'), join(output, 'message_1.db')])
+    expect(plain.mode).toBe('full')
     expect(validateDecryptedDatabase(plain.contact)).toMatchObject({ ok: true, quickCheck: 'ok' })
   })
 

@@ -20,6 +20,7 @@ function summary(outcome: WechatSyncOutcome) {
     } : {}),
     pages: outcome.pages,
     walFrames: outcome.walFrames,
+    ...(outcome.decryptMode ? { decryptMode: outcome.decryptMode } : {}),
   }
 }
 
