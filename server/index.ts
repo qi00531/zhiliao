@@ -49,6 +49,7 @@ const intake = createIntakeService({
 })
 const chatgpt = createChatgptImportService(informationRepository)
 const wechatContextRepository = new WechatContextRepository(pool)
+const wechatStore = new PostgresWechatStore(pool, 'default', wechatContextRepository)
 const wechatContextWorker = createWechatContextWorker({
   repository: wechatContextRepository,
   analyzer: config.ai ? createWechatContextAnalyzer(config.ai) : null,
@@ -77,7 +78,7 @@ const app = buildApp({
   following: config.collectionIngestKey ? { repository: new FollowingRepository(pool), installationKey: config.collectionIngestKey } : undefined,
   goals,
   chatgptTasks: new ChatgptTasksRepository(pool),
-  wechat: new PostgresWechatStore(pool, 'default', wechatContextRepository),
+  wechat: { store: wechatStore, insights: wechatContextRepository },
   wechatContextWorker,
 })
 

@@ -16,7 +16,7 @@ import type { FollowingRepository } from './following/repository'
 import { registerChatgptTaskRoutes } from './routes/chatgpt-tasks'
 import type { ChatgptTasksRepository } from './chatgpt/tasks-repository'
 import { registerWechatRoutes } from './routes/wechat'
-import type { PostgresWechatStore } from './wechat/store'
+import type { WechatInsightStore, WechatRunStore } from './routes/wechat'
 
 interface Lifecycle { start(): void; stop(): void }
 interface AppDependencies extends RssRouteDependencies {
@@ -35,7 +35,7 @@ interface AppDependencies extends RssRouteDependencies {
   following?: { repository: FollowingRepository; installationKey: string }
   goals?: GoalService
   chatgptTasks?: Pick<ChatgptTasksRepository, 'listRecent' | 'updateStatus'>
-  wechat?: Pick<PostgresWechatStore, 'listVisibleMessages' | 'getVisibleMessage' | 'latestRun'>
+  wechat?: { store: WechatRunStore; insights: WechatInsightStore }
   startWorker?: boolean
 }
 
@@ -50,7 +50,7 @@ export function buildApp(deps: AppDependencies) {
   if (deps.following) registerFollowingRoutes(app, deps.following.repository, deps.following.installationKey)
   if (deps.goals) void registerGoalRoutes(app, deps.goals)
   if (deps.chatgptTasks) registerChatgptTaskRoutes(app, deps.chatgptTasks)
-  if (deps.wechat) registerWechatRoutes(app, deps.wechat)
+  if (deps.wechat) registerWechatRoutes(app, deps.wechat.store, deps.wechat.insights)
 
   const scheduler = deps.repository.claimDueSources ? createRssScheduler({
     repository: { claimDueSources: deps.repository.claimDueSources.bind(deps.repository) },

@@ -139,3 +139,65 @@ describe('WechatContextRepository context and completion', () => {
     expect(client.calls[0].sql).toContain("status='retryable'")
   })
 })
+
+describe('WechatContextRepository insight reads', () => {
+  it('lists newest insights first with their source counts', async () => {
+    const createdAt = new Date('2026-11-25T10:00:00Z')
+    const client = fakeClient([{ rows: [{
+      id: 'insight-1', kind: 'action', title: '提交材料', detail: '周五前提交',
+      group_name: '测试群', created_at: createdAt, source_count: '2',
+    }] }])
+    const repository = new WechatContextRepository(fakePool(client), 'default')
+
+    const insights = await repository.listInsights()
+
+    expect(insights).toEqual([{
+      id: 'insight-1', kind: 'action', title: '提交材料', detail: '周五前提交',
+      group: '测试群', createdAt, sourceCount: 2,
+    }])
+    expect(client.calls[0].sql).toContain('order by i.created_at desc')
+    expect(client.calls[0].sql).toContain('a.enabled')
+    expect(client.calls[0].params).toEqual(['default', 20])
+  })
+
+  it('returns one insight with its sources ordered by message time', async () => {
+    const sentAt = new Date('2026-11-25T10:00:00Z')
+    const client = fakeClient([
+      { rows: [{ id: 'insight-1', kind: 'notice', title: '会议改到三点', detail: '时间已调整', group_name: '测试群' }] },
+      { rows: [
+        { snapshot_id: '11111111-1111-4111-8111-111111111111', sender_id: 'u1', sent_at: sentAt, content_text: '先说明背景', locator: 'wechat://g/1' },
+      ] },
+    ])
+    const repository = new WechatContextRepository(fakePool(client), 'default')
+
+    const insight = await repository.getInsight('insight-1')
+
+    expect(insight).toMatchObject({ id: 'insight-1', kind: 'notice', group: '测试群' })
+    expect(insight?.sources[0]).toEqual({
+      snapshotId: '11111111-1111-4111-8111-111111111111', senderId: 'u1', sentAt,
+      text: '先说明背景', locator: 'wechat://g/1',
+    })
+    expect(client.calls[1].sql).toContain('order by s.sent_at asc, s.local_id asc')
+  })
+
+  it('returns null for an unknown or revoked insight', async () => {
+    const client = fakeClient([{ rows: [] }])
+    const repository = new WechatContextRepository(fakePool(client), 'default')
+    await expect(repository.getInsight('missing')).resolves.toBeNull()
+  })
+
+  it('exposes the latest batch status without secrets', async () => {
+    const completedAt = new Date('2026-11-25T10:02:00Z')
+    const client = fakeClient([{ rows: [{
+      status: 'failed', model: 'fixture-model', last_error_code: 'AI_TIMEOUT',
+      last_error_message: '模型请求超时', completed_at: completedAt,
+    }] }])
+    const repository = new WechatContextRepository(fakePool(client), 'default')
+
+    await expect(repository.latestBatch()).resolves.toEqual({
+      status: 'failed', model: 'fixture-model', errorCode: 'AI_TIMEOUT',
+      errorMessage: '模型请求超时', completedAt,
+    })
+    expect(client.calls[0].sql).not.toContain('api_key')
+  })
+})

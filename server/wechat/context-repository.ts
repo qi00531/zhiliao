@@ -6,6 +6,41 @@ export interface ClaimedWechatBatch {
   sessionId: string
 }
 
+export interface WechatInsightSummary {
+  id: string
+  kind: 'action' | 'notice'
+  title: string
+  detail: string
+  group: string
+  createdAt: Date
+  sourceCount: number
+}
+
+export interface WechatInsightSourceView {
+  snapshotId: string
+  senderId: string
+  sentAt: Date
+  text: string
+  locator: string
+}
+
+export interface WechatInsightDetail {
+  id: string
+  kind: 'action' | 'notice'
+  title: string
+  detail: string
+  group: string
+  sources: WechatInsightSourceView[]
+}
+
+export interface WechatLatestBatch {
+  status: string
+  model: string | null
+  errorCode: string | null
+  errorMessage: string | null
+  completedAt: Date | null
+}
+
 interface MemberRow {
   snapshot_id: string
   role: 'current' | 'context'
@@ -279,5 +314,117 @@ export class WechatContextRepository {
       [this.workspaceId, now],
     )
     return result.rowCount ?? 0
+  }
+
+  async listInsights(limit = 20): Promise<WechatInsightSummary[]> {
+    const result = await this.pool.query<{
+      id: string
+      kind: 'action' | 'notice'
+      title: string
+      detail: string
+      group_name: string
+      created_at: Date
+      source_count: string | number
+    }>(
+      `select i.id, i.kind, i.title, i.detail,
+              a.display_name as group_name,
+              i.created_at,
+              (select count(*) from wechat_insight_sources s
+               where s.workspace_id=i.workspace_id and s.insight_id=i.id) as source_count
+       from wechat_insights i
+       join wechat_authorized_sessions a
+         on a.workspace_id=i.workspace_id and a.session_id=i.session_id and a.enabled
+       where i.workspace_id=$1
+       order by i.created_at desc, i.id desc
+       limit $2`,
+      [this.workspaceId, Math.min(Math.max(limit, 1), 50)],
+    )
+    return result.rows.map((row) => ({
+      id: row.id,
+      kind: row.kind,
+      title: row.title,
+      detail: row.detail,
+      group: row.group_name,
+      createdAt: row.created_at,
+      sourceCount: Number(row.source_count),
+    }))
+  }
+
+  async getInsight(id: string): Promise<WechatInsightDetail | null> {
+    const insight = await this.pool.query<{
+      id: string
+      kind: 'action' | 'notice'
+      title: string
+      detail: string
+      group_name: string
+    }>(
+      `select i.id, i.kind, i.title, i.detail, a.display_name as group_name
+       from wechat_insights i
+       join wechat_authorized_sessions a
+         on a.workspace_id=i.workspace_id and a.session_id=i.session_id and a.enabled
+       where i.workspace_id=$1 and i.id=$2`,
+      [this.workspaceId, id],
+    )
+    const header = insight.rows[0]
+    if (!header) return null
+
+    const sources = await this.pool.query<{
+      snapshot_id: string
+      sender_id: string
+      sent_at: Date
+      content_text: string
+      locator: string | null
+    }>(
+      `select src.snapshot_id, s.sender_id, s.sent_at, snap.content_text,
+              (select e.locator from information_evidence e
+               where e.snapshot_id=src.snapshot_id limit 1) as locator
+       from wechat_insight_sources src
+       join wechat_seen_messages s
+         on s.workspace_id=src.workspace_id and s.snapshot_id=src.snapshot_id
+       join information_snapshots snap on snap.id=src.snapshot_id
+       where src.workspace_id=$1 and src.insight_id=$2
+       order by s.sent_at asc, s.local_id asc`,
+      [this.workspaceId, id],
+    )
+
+    return {
+      id: header.id,
+      kind: header.kind,
+      title: header.title,
+      detail: header.detail,
+      group: header.group_name,
+      sources: sources.rows.map((row) => ({
+        snapshotId: row.snapshot_id,
+        senderId: row.sender_id,
+        sentAt: row.sent_at,
+        text: row.content_text,
+        locator: row.locator ?? '',
+      })),
+    }
+  }
+
+  async latestBatch(): Promise<WechatLatestBatch | null> {
+    const result = await this.pool.query<{
+      status: string
+      model: string | null
+      last_error_code: string | null
+      last_error_message: string | null
+      completed_at: Date | null
+    }>(
+      `select status, model, last_error_code, last_error_message, completed_at
+       from wechat_context_batches
+       where workspace_id=$1
+       order by created_at desc, id desc
+       limit 1`,
+      [this.workspaceId],
+    )
+    const row = result.rows[0]
+    return row ? {
+      status: row.status,
+      model: row.model,
+      errorCode: row.last_error_code,
+      errorMessage: row.last_error_message,
+      completedAt: row.completed_at,
+    } : null
   }
 }
