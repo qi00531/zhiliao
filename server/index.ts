@@ -17,7 +17,15 @@ import { createKnowledgeService } from './knowledge/service'
 import { CollectionRepository } from './collections/repository'
 import { createCollectionService } from './collections/service'
 import { GoalRepository } from './goals/repository'
+import { FollowingRepository } from './following/repository'
 import { createGoalService } from './goals/service'
+import { createCollectionPlanner } from './goals/plan'
+import { createChatgptImportService } from './chatgpt/service'
+import { ChatgptTasksRepository } from './chatgpt/tasks-repository'
+import { PostgresWechatStore } from './wechat/store'
+import { WechatContextRepository } from './wechat/context-repository'
+import { createWechatContextAnalyzer } from './wechat/context-analyzer'
+import { createWechatContextWorker } from './wechat/context-worker'
 
 const config = readConfig(process.env)
 const pool = createPool(config.databaseUrl)
@@ -30,7 +38,7 @@ const fetchFeed = createFeedFetcher({ timeoutMs: config.fetchTimeoutMs, maxBytes
 const informationRepository = new InformationRepository(pool)
 const knowledge = createKnowledgeService(new KnowledgeRepository(pool))
 const collections = createCollectionService(new CollectionRepository(pool))
-const goals = createGoalService(new GoalRepository(pool))
+const goals = createGoalService(new GoalRepository(pool), config.ai ? createCollectionPlanner(config.ai) : undefined)
 const service = createRssIngestionService({ repository, fetchFeed, information: informationRepository })
 const intakeRepository = new IntakeRepository(pool)
 const fetchWeb = createWebFetcher({ timeoutMs: config.fetchTimeoutMs, maxBytes: config.maxFeedBytes })
@@ -38,6 +46,13 @@ const intake = createIntakeService({
   repository: intakeRepository,
   fetchWeb,
   connectFeed: service.connectFeed,
+})
+const chatgpt = createChatgptImportService(informationRepository)
+const wechatContextRepository = new WechatContextRepository(pool)
+const wechatContextWorker = createWechatContextWorker({
+  repository: wechatContextRepository,
+  analyzer: config.ai ? createWechatContextAnalyzer(config.ai) : null,
+  intervalMs: 5_000,
 })
 const app = buildApp({
   repository,
@@ -56,10 +71,14 @@ const app = buildApp({
     requeueSnapshot: analysisRepository.requeueSnapshot.bind(analysisRepository),
   },
   knowledge,
-  intake,
+  intake: { ...intake, importChatgpt: chatgpt.importExport },
   intakeMaxFileBytes: config.maxIntakeFileBytes,
   collections: config.collectionIngestKey ? { service: collections, installationKey: config.collectionIngestKey } : undefined,
+  following: config.collectionIngestKey ? { repository: new FollowingRepository(pool), installationKey: config.collectionIngestKey } : undefined,
   goals,
+  chatgptTasks: new ChatgptTasksRepository(pool),
+  wechat: new PostgresWechatStore(pool, 'default', wechatContextRepository),
+  wechatContextWorker,
 })
 
 app.addHook('onClose', async () => { await pool.end() })

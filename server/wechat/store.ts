@@ -61,9 +61,9 @@ export class PostgresWechatStore implements WechatSyncStore {
   private readonly information: InformationRepository
   private readonly context: WechatContextRepository
 
-  constructor(readonly pool: Pool, readonly workspaceId = 'default') {
+  constructor(readonly pool: Pool, readonly workspaceId = 'default', context?: WechatContextRepository) {
     this.information = new InformationRepository(pool, workspaceId)
-    this.context = new WechatContextRepository(pool, workspaceId)
+    this.context = context ?? new WechatContextRepository(pool, workspaceId)
   }
 
   async listVisibleMessages(limit = 20) {

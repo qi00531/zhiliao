@@ -11,6 +11,12 @@ import { createRssScheduler } from './rss/scheduler'
 import { registerCollectionRoutes, type CollectionRouteDependencies } from './routes/collections'
 import { registerGoalRoutes } from './routes/goals'
 import type { GoalService } from './goals/service'
+import { registerFollowingRoutes } from './routes/following'
+import type { FollowingRepository } from './following/repository'
+import { registerChatgptTaskRoutes } from './routes/chatgpt-tasks'
+import type { ChatgptTasksRepository } from './chatgpt/tasks-repository'
+import { registerWechatRoutes } from './routes/wechat'
+import type { PostgresWechatStore } from './wechat/store'
 
 interface Lifecycle { start(): void; stop(): void }
 interface AppDependencies extends RssRouteDependencies {
@@ -24,8 +30,12 @@ interface AppDependencies extends RssRouteDependencies {
   intake?: IntakeRouteDependencies
   intakeMaxFileBytes?: number
   analysisWorker?: Lifecycle
+  wechatContextWorker?: Lifecycle
   collections?: CollectionRouteDependencies
+  following?: { repository: FollowingRepository; installationKey: string }
   goals?: GoalService
+  chatgptTasks?: Pick<ChatgptTasksRepository, 'listRecent' | 'updateStatus'>
+  wechat?: Pick<PostgresWechatStore, 'listVisibleMessages' | 'getVisibleMessage' | 'latestRun'>
   startWorker?: boolean
 }
 
@@ -37,7 +47,10 @@ export function buildApp(deps: AppDependencies) {
   if (deps.knowledge) void registerKnowledgeRoutes(app, deps.knowledge)
   if (deps.intake) void registerIntakeRoutes(app, deps.intake, deps.intakeMaxFileBytes)
   if (deps.collections) void registerCollectionRoutes(app, deps.collections)
+  if (deps.following) registerFollowingRoutes(app, deps.following.repository, deps.following.installationKey)
   if (deps.goals) void registerGoalRoutes(app, deps.goals)
+  if (deps.chatgptTasks) registerChatgptTaskRoutes(app, deps.chatgptTasks)
+  if (deps.wechat) registerWechatRoutes(app, deps.wechat)
 
   const scheduler = deps.repository.claimDueSources ? createRssScheduler({
     repository: { claimDueSources: deps.repository.claimDueSources.bind(deps.repository) },
@@ -47,8 +60,16 @@ export function buildApp(deps: AppDependencies) {
   }) : null
 
   if (deps.startWorker !== false) {
-    app.addHook('onReady', async () => { scheduler?.start(); deps.analysisWorker?.start() })
-    app.addHook('onClose', async () => { scheduler?.stop(); deps.analysisWorker?.stop() })
+    app.addHook('onReady', async () => {
+      scheduler?.start()
+      deps.analysisWorker?.start()
+      deps.wechatContextWorker?.start()
+    })
+    app.addHook('onClose', async () => {
+      scheduler?.stop()
+      deps.analysisWorker?.stop()
+      deps.wechatContextWorker?.stop()
+    })
   }
 
   app.get('/health', async (_request, reply) => {
