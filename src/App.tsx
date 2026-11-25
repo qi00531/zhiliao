@@ -1,16 +1,27 @@
 import { useEffect, useState } from 'react'
-import { ExternalLink, FileText, Globe2, Image, Inbox, Menu, Plus, Settings, X } from 'lucide-react'
+import { ArrowRight, ExternalLink, FileText, Globe2, Image, Inbox, Menu, Plus, Settings, X } from 'lucide-react'
 import type { EvidenceViewModel, SourceKind, WatchFrequency } from './domain/types'
 import { IntakeDrawer } from './intake/IntakeDrawer'
 import { intakeApi } from './intake/api'
 import { KnowledgeView } from './knowledge/KnowledgeView'
 import type { KnowledgeSource } from './knowledge/types'
 import { useKnowledge } from './knowledge/useKnowledge'
+import { KnownBoard } from './known/KnownBoard'
+import { GoalBar, type Goal } from './goals/GoalBar'
+import { goalsApi } from './goals/api'
+import { GoalChain } from './goals/GoalChain'
+import { RecentTasks } from './chatgpt/RecentTasks'
+import { chatgptTasksApi } from './chatgpt/api'
+import type { RecentChatTask } from './chatgpt/types'
 import { RssItems } from './rss/RssItems'
 import { RssSourcesSettings } from './rss/RssSourcesSettings'
 import { rssApi } from './rss/api'
 import type { RssItemDto, RssSourceDto } from './rss/types'
 import { useRss } from './rss/useRss'
+import { wechatApi, type WechatInsight, type WechatOverview } from './wechat/api'
+import { WechatMessages } from './wechat/WechatMessages'
+import { WechatSyncStatus } from './wechat/WechatSyncStatus'
+import { useWechatOverview } from './wechat/useWechatOverview'
 
 type View = 'now' | 'knowledge' | 'settings'
 const sourceIcons = { pdf: FileText, image: Image, url: Globe2, text: Menu }
@@ -21,22 +32,26 @@ function sourceKind(kind: string): SourceKind {
   return kind === 'image' || kind === 'pdf' || kind === 'url' ? kind : 'text'
 }
 
-function EvidenceDrawer({ evidence, onClose }: { evidence: EvidenceViewModel; onClose: () => void }) {
+function EvidenceDrawer({ evidence, onClose, onRelated }: { evidence: EvidenceViewModel; onClose: () => void; onRelated?: (snapshotId: string) => void }) {
   const Icon = sourceIcons[evidence.kind]
   return <div className="drawer-layer"><button className="drawer-backdrop" aria-label="关闭来源" onClick={onClose} />
     <aside className="drawer evidence-drawer" role="dialog" aria-modal="true" aria-label="来源">
       <div className="drawer__header"><div><span className="eyebrow">SOURCE</span><h2>{evidence.title}</h2></div><button className="icon-button" aria-label="关闭" onClick={onClose}><X size={20} /></button></div>
-      <div className={`evidence-preview evidence-preview--${evidence.kind}`}><Icon size={25} /><span>{evidence.preview}</span><div className="evidence-highlight">{evidence.excerpt}</div></div>
+      <div className={`evidence-preview evidence-preview--${evidence.kind}`}><Icon size={25} /><span>{evidence.preview}</span><div className={`evidence-highlight${evidence.locator.startsWith('微信 · ') ? ' wechat-source-thread' : ''}`}>{evidence.excerpt}</div></div>
       <div className="evidence-locator"><span>定位</span><strong>{evidence.locator}</strong></div>
+      {!!evidence.related?.length && <div className="evidence-related"><span>同主题文档</span>{evidence.related.map((item) => <button key={item.snapshotId} onClick={() => onRelated?.(item.snapshotId)}>{item.title}<ArrowRight size={13} /></button>)}</div>}
       <div className="source-viewer-actions"><button className="open-source" disabled={!evidence.url} onClick={() => evidence.url && window.open(evidence.url, '_blank', 'noopener,noreferrer')}>打开原始来源<ExternalLink size={15} /></button></div>
     </aside>
   </div>
 }
 
-function SettingsView({ frequency, onFrequency, rssSources, onRssUpdate, onRssRun }: {
+function SettingsView({ frequency, onFrequency, rssSources, wechat, wechatLoading, wechatError, onRssUpdate, onRssRun }: {
   frequency: WatchFrequency
   onFrequency: (value: WatchFrequency) => void
   rssSources: RssSourceDto[]
+  wechat: WechatOverview | null
+  wechatLoading: boolean
+  wechatError: string | null
   onRssUpdate: (id: string, changes: Partial<Pick<RssSourceDto, 'status' | 'frequency'>>) => Promise<unknown>
   onRssRun: (id: string) => Promise<unknown>
 }) {
@@ -45,6 +60,7 @@ function SettingsView({ frequency, onFrequency, rssSources, onRssUpdate, onRssRu
       <select aria-label="默认检查频率" value={frequency} onChange={(event) => onFrequency(event.target.value as WatchFrequency)}>
         <option value="adaptive">自适应</option><option value="immediate">尽快</option><option value="daily">每天</option><option value="weekly">每周</option><option value="manual">仅手动</option>
       </select></label></div>
+    <div className="settings-group"><h2>微信</h2><WechatSyncStatus overview={wechat} loading={wechatLoading} error={wechatError} /></div>
     <RssSourcesSettings sources={rssSources} onUpdate={onRssUpdate} onRun={onRssRun} />
   </section>
 }
@@ -55,10 +71,24 @@ export default function App() {
   const [intakeOpen, setIntakeOpen] = useState(false)
   const [evidence, setEvidence] = useState<EvidenceViewModel | null>(null)
   const [notice, setNotice] = useState('')
+  const [recentTasks, setRecentTasks] = useState<RecentChatTask[]>([])
+  const [goals, setGoals] = useState<Goal[]>([])
+  const [selectedGoalId, setSelectedGoalId] = useState(() => { try { return localStorage.getItem('zhiliao-selected-goal') || '' } catch { return '' } })
+  const [knownItems, setKnownItems] = useState<RssItemDto[]>(() => {
+    try { const saved = JSON.parse(localStorage.getItem('zhiliao-known-items') || '[]'); return Array.isArray(saved) ? saved : [] }
+    catch { return [] }
+  })
   const { sources: rssSources, items: rssItems, load: loadRss, updateSource, runSource } = useRss()
-  const { topics, selected, load: loadKnowledge, select: selectKnowledge, confirm: confirmKnowledge } = useKnowledge()
+  const { topics, chatSuggestions, selected, load: loadKnowledge, select: selectKnowledge, confirm: confirmKnowledge, linkTopics } = useKnowledge()
+  const { overview: wechat, loading: wechatLoading, error: wechatError } = useWechatOverview()
 
-  useEffect(() => { void loadRss(); void loadKnowledge() }, [loadRss, loadKnowledge])
+  useEffect(() => {
+    void loadRss(); void loadKnowledge(); void goalsApi.list().then(setGoals).catch(() => {})
+    const refreshTasks = () => { void chatgptTasksApi.list().then(setRecentTasks).catch(() => {}) }
+    refreshTasks()
+    window.addEventListener('focus', refreshTasks)
+    return () => { window.removeEventListener('focus', refreshTasks) }
+  }, [loadRss, loadKnowledge])
   useEffect(() => {
     const openQuick = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); setIntakeOpen(true) }
@@ -81,11 +111,43 @@ export default function App() {
   const openKnowledgeEvidence = (source: KnowledgeSource) => setEvidence({
     title: source.title, kind: sourceKind(source.kind), preview: source.relationReason || source.locator,
     excerpt: source.excerpt, locator: source.locator, url: source.sourceUrl,
+    related: selected?.sources.filter((item) => item.snapshotId !== source.snapshotId).map((item) => ({ snapshotId: item.snapshotId, title: item.title })),
   })
+  const openWechatInsight = async (insight: WechatInsight) => {
+    try {
+      const detail = await wechatApi.insight(insight.id)
+      const excerpt = detail.sources.map((source) =>
+        `${new Date(source.sentAt).toLocaleString('zh-CN')} · ${source.senderId || '群成员'}\n${source.text}`
+      ).join('\n\n')
+      setEvidence({
+        title: detail.title, kind: 'text', preview: detail.detail, excerpt,
+        locator: `微信 · ${detail.group} · ${detail.sources.length} 条消息`, url: null,
+      })
+    } catch { flash('来源暂时无法读取') }
+  }
   const saveKnowledge = async (item: RssItemDto) => {
     if (!item.snapshotId) return
     try { await confirmKnowledge(item.snapshotId); flash('已保存到知识库') }
     catch (reason) { flash(reason instanceof Error ? reason.message : '暂时无法保存') }
+  }
+  const updateRecentTask = async (id: string, action: 'confirm' | 'ignore') => {
+    try {
+      await chatgptTasksApi.update(id, action)
+      setRecentTasks((current) => current.flatMap((task) => task.id !== id ? [task] : action === 'confirm' ? [{ ...task, status: 'accepted' as const }] : []))
+      flash(action === 'confirm' ? '已加入近期任务' : '已忽略')
+    } catch { flash('暂时无法更新任务') }
+  }
+  const acknowledge = (item: RssItemDto) => setKnownItems((current) => {
+    const next = [item, ...current.filter((known) => known.id !== item.id)]
+    try { localStorage.setItem('zhiliao-known-items', JSON.stringify(next)) } catch { /* Storage may be unavailable. */ }
+    return next
+  })
+  const visibleRssItems = rssItems.filter((item) => !knownItems.some((known) => known.id === item.id))
+  const currentGoal = goals.find((goal) => goal.id === selectedGoalId && goal.status === 'active') ?? goals.find((goal) => goal.status === 'active') ?? null
+  const selectGoal = (id: string) => { setSelectedGoalId(id); try { localStorage.setItem('zhiliao-selected-goal', id) } catch { /* Storage may be unavailable. */ } }
+  const createGoal = async (title: string) => {
+    try { const goal = await goalsApi.create(title); setGoals((current) => [goal, ...current]); selectGoal(goal.id); flash('目标已保存') }
+    catch (reason) { flash(reason instanceof Error ? reason.message : '暂时无法保存目标'); throw reason }
   }
 
   return <div className="app-shell"><header className="topbar">
@@ -93,15 +155,15 @@ export default function App() {
     <nav className="main-nav" aria-label="主导航"><button className={view === 'now' ? 'active' : ''} onClick={() => setView('now')}>现在</button><button className={view === 'knowledge' ? 'active' : ''} onClick={() => { setView('knowledge'); void selectKnowledge(null); void loadKnowledge() }}>知识库</button></nav>
     <div className="topbar__actions"><button className="quiet-button settings-button" aria-label="设置" onClick={() => setView('settings')}><Settings size={17} /></button><button className="import-button" aria-label="导入新信息" onClick={() => setIntakeOpen(true)}><Inbox size={17} /><span>导入新信息</span></button></div>
   </header><main id="top">
-    {view === 'now' && <section className="briefing briefing--real"><div className="section-heading"><div><span className="eyebrow">NOW · {rssItems.length}</span><h1>现在值得你注意</h1></div></div>
-      <div className="signal-list">{rssItems.length > 0 ? <RssItems items={rssItems} onEvidence={(item) => { void openRssEvidence(item) }} onSaveKnowledge={saveKnowledge} /> : <div className="empty-briefing"><strong>暂时没有新信息</strong><span>接入信源后，重要更新会出现在这里。</span></div>}</div>
-    </section>}
-    {view === 'knowledge' && <KnowledgeView topics={topics} selected={selected} onSelect={(id) => { void selectKnowledge(id) }} onEvidence={openKnowledgeEvidence} />}
-    {view === 'settings' && <SettingsView frequency={frequency} onFrequency={setFrequency} rssSources={rssSources} onRssUpdate={updateSource} onRssRun={runSource} />}
+    {view === 'now' && <><GoalBar goals={goals} current={currentGoal} onSelect={selectGoal} onCreate={createGoal} /><GoalChain goal={currentGoal} /><div className="attention-grid"><section className="briefing briefing--real"><div className="section-heading"><div><span className="eyebrow">NOW · {visibleRssItems.length + recentTasks.length + (wechat?.insights.length ?? 0)}</span><h1>现在值得你注意</h1></div></div>
+      <div className="signal-list"><RecentTasks tasks={recentTasks} onUpdate={(id, action) => { void updateRecentTask(id, action) }} onSource={(task) => setEvidence({ title: task.conversationTitle, kind: 'text', preview: task.title, excerpt: task.excerpt, locator: task.locator, url: task.sourceUrl })} /><WechatMessages insights={wechat?.insights ?? []} onSource={(insight) => { void openWechatInsight(insight) }} />{visibleRssItems.length > 0 ? <RssItems items={visibleRssItems} onEvidence={(item) => { void openRssEvidence(item) }} onSaveKnowledge={saveKnowledge} onAcknowledge={acknowledge} /> : recentTasks.length === 0 && !wechat?.insights.length && <div className={`empty-briefing${wechatError ? ' empty-briefing--warning' : ''}`}><strong>{wechatError || '暂时没有新信息'}</strong><span>{wechatError ? '请同时启动知了前端与后端服务。' : '接入信源后，重要更新会出现在这里。'}</span></div>}</div>
+    </section><KnownBoard items={knownItems} onSource={(item) => { void openRssEvidence(item) }} /></div></>}
+    {view === 'knowledge' && <KnowledgeView topics={topics} chatSuggestions={chatSuggestions} selected={selected} onSelect={(id) => { void selectKnowledge(id) }} onEvidence={openKnowledgeEvidence} onLink={(id, relatedId) => { void linkTopics(id, relatedId).catch((reason) => flash(reason instanceof Error ? reason.message : '暂时无法关联')) }} onConfirmChat={(snapshotId) => { void confirmKnowledge(snapshotId).then(() => flash('已保存到知识库')).catch((reason) => flash(reason instanceof Error ? reason.message : '暂时无法保存')) }} />}
+    {view === 'settings' && <SettingsView frequency={frequency} onFrequency={setFrequency} rssSources={rssSources} wechat={wechat} wechatLoading={wechatLoading} wechatError={wechatError} onRssUpdate={updateSource} onRssRun={runSource} />}
   </main>
   <button className="quick-capture-trigger" aria-label="快速接入" onClick={() => setIntakeOpen(true)}><Plus size={18} /><span>快速接入</span><kbd>⌘ K</kbd></button>
   {intakeOpen && <IntakeDrawer onClose={() => { setIntakeOpen(false); void loadRss() }} onSubmit={intakeApi.submit} onUpload={intakeApi.upload} />}
-  {evidence && <EvidenceDrawer evidence={evidence} onClose={() => setEvidence(null)} />}
+  {evidence && <EvidenceDrawer evidence={evidence} onClose={() => setEvidence(null)} onRelated={(snapshotId) => { const source = selected?.sources.find((item) => item.snapshotId === snapshotId); if (source) openKnowledgeEvidence(source) }} />}
   <div className={`toast ${notice ? 'toast--visible' : ''}`} role="status">{notice}</div>
   </div>
 }

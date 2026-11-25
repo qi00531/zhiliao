@@ -1,17 +1,23 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 
 const topic = { id: 'topic-1', title: '信息变化检测', summary: '稳定正文与内容哈希用于识别真正变化。', primaryCategory: '信息管理', sourceCount: 1 }
 
-function server(items: unknown[] = [], initialTopics: unknown[] = []) {
+function server(items: unknown[] = [], initialTopics: unknown[] = [], chatTasks: unknown[] = [], wechatInsights: unknown[] = [], wechatRun: unknown = null, wechatSources: unknown[] = []) {
   let topics = [...initialTopics]
   const request = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input)
     if (url === '/api/rss/sources') return Response.json({ sources: [] })
     if (url === '/api/rss/items') return Response.json({ items })
+    if (url === '/api/goals' && (!init?.method || init.method === 'GET')) return Response.json({ goals: [] })
+    if (url === '/api/goals' && init?.method === 'POST') return Response.json({ id: 'goal-1', title: JSON.parse(String(init.body)).title, status: 'active' }, { status: 201 })
     if (url === '/api/knowledge/topics' && (!init?.method || init.method === 'GET')) return Response.json({ topics })
+    if (url === '/api/knowledge/chat-suggestions') return Response.json({ suggestions: [] })
+    if (url === '/api/chatgpt/tasks') return Response.json({ tasks: chatTasks })
+    if (url === '/api/wechat/overview') return Response.json({ status: 'awaiting_real_sync_verification', lastRun: wechatRun, analysis: null, insights: wechatInsights })
+    if (url === '/api/wechat/insights/i1') return Response.json({ id: 'i1', kind: 'action', title: '提交材料', detail: '整理后的要点', group: '测试授权群', sources: wechatSources })
     if (url === '/api/knowledge/topics/topic-1') return Response.json({ ...topic, sources: [] })
     if (url === '/api/knowledge/confirm') { topics = [topic]; return Response.json({ ...topic, sources: [] }, { status: 201 }) }
     return Response.json({ error: { code: 'NOT_FOUND', message: '不存在' } }, { status: 404 })
@@ -20,7 +26,7 @@ function server(items: unknown[] = [], initialTopics: unknown[] = []) {
   return request
 }
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); localStorage.clear() })
 
 describe('知了真实数据界面', () => {
   it('starts with a quiet real-data empty state and no poster demo', async () => {
@@ -40,6 +46,17 @@ describe('知了真实数据界面', () => {
     await user.click(screen.getByRole('button', { name: '关闭' }))
     await user.click(screen.getByRole('button', { name: '快速接入' }))
     expect(screen.getByRole('dialog', { name: '接入信息' })).toBeVisible()
+  })
+
+  it('lets the user create a goal from the homepage', async () => {
+    const request = server()
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(screen.getByRole('button', { name: '设置目标' }))
+    await user.type(screen.getByRole('textbox', { name: '目标内容' }), '准备春招')
+    await user.click(screen.getByRole('button', { name: '保存' }))
+    expect(await screen.findByText('准备春招')).toBeVisible()
+    expect(request).toHaveBeenCalledWith('/api/goals', expect.objectContaining({ method: 'POST' }))
   })
 
   it('loads persisted knowledge from the server', async () => {
@@ -69,5 +86,97 @@ describe('知了真实数据界面', () => {
     expect(screen.getByRole('status')).toHaveTextContent('已保存到知识库')
     await user.click(screen.getByRole('button', { name: '知识库' }))
     expect(await screen.findByText('信息变化检测')).toBeVisible()
+  })
+
+  it('moves acknowledged information into 今天你已经知道', async () => {
+    server([{ id: 'item-known', sourceId: 'source-1', sourceTitle: 'Example', title: '已读更新', url: 'https://example.com/known', summaryText: '具体内容', publishedAt: null, firstSeenAt: '2026-10-29T00:00:00Z', initialImport: false }])
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(await screen.findByRole('button', { name: '知道了' }))
+    expect(within(screen.getByRole('complementary', { name: '今天你已经知道' })).getByText('已读更新')).toBeVisible()
+    expect(screen.queryByRole('button', { name: '知道了' })).not.toBeInTheDocument()
+    expect(JSON.parse(localStorage.getItem('zhiliao-known-items') || '[]')).toHaveLength(1)
+  })
+
+  it('shows a recent ChatGPT task with a source without exposing a long summary', async () => {
+    server([], [], [{ id: 'task-1', title: '整理简历', status: 'suggested', conversationTitle: '春招准备',
+      sourceUrl: 'https://chatgpt.com/c/example', locator: '消息 2–3', excerpt: '请整理简历', createdAt: '2026-10-29T00:00:00Z' }])
+    const user = userEvent.setup()
+    render(<App />)
+    expect(await screen.findByText('整理简历')).toBeVisible()
+    expect(screen.queryByText('暂时没有新信息')).not.toBeInTheDocument()
+    await user.click(within(screen.getByTestId('chatgpt-task')).getByRole('button', { name: '查看来源' }))
+    expect(screen.getByRole('dialog', { name: '来源' })).toHaveTextContent('请整理简历')
+  })
+
+  it('shows authorized WeChat insights with the same source drawer and honest status', async () => {
+    const sources = [
+      { snapshotId: 's1', senderId: 'u1', sentAt: '2026-11-20T00:00:00Z', text: '先说明背景', locator: 'wechat://test/1' },
+      { snapshotId: 's2', senderId: 'u2', sentAt: '2026-11-20T00:01:00Z', text: '最终版发到群文件', locator: 'wechat://test/2' },
+    ]
+    const request = server([], [], [], [{ id: 'i1', kind: 'action', title: '提交材料', detail: '整理后的要点', group: '测试授权群', createdAt: '2026-11-20T00:00:00Z', sourceCount: 2 }], { status: 'idle', source_mode: 'encrypted_wal', finished_at: '2026-11-24T00:00:00Z', error: null }, sources)
+    const user = userEvent.setup()
+    render(<App />)
+    expect(await screen.findByText('提交材料')).toBeVisible()
+    expect(screen.queryByText('先说明背景')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: '查看来源 · 2 条' }))
+    const drawer = screen.getByRole('dialog', { name: '来源' })
+    expect(drawer).toHaveTextContent('提交材料')
+    expect(drawer).toHaveTextContent('整理后的要点')
+    const text = drawer.textContent ?? ''
+    expect(text.indexOf('先说明背景')).toBeGreaterThan(-1)
+    expect(text.indexOf('先说明背景')).toBeLessThan(text.indexOf('最终版发到群文件'))
+    expect(request).toHaveBeenCalledWith('/api/wechat/insights/i1')
+    await user.click(screen.getByRole('button', { name: '关闭' }))
+    await user.click(screen.getByRole('button', { name: '设置' }))
+    expect(screen.getByText('微信本地同步已连接')).toBeVisible()
+  })
+
+  it('labels an imported plaintext snapshot without claiming live WeChat monitoring', async () => {
+    server([], [], [], [], { status: 'baselined', source_mode: 'plain_snapshot', finished_at: '2026-11-23T00:00:00Z', error: null })
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(screen.getByRole('button', { name: '设置' }))
+    expect(await screen.findByText('微信明文快照已接入')).toBeVisible()
+    expect(screen.getByText('新消息依赖外部更新快照')).toBeVisible()
+  })
+
+  it('shows an explicit error when the WeChat backend is unavailable', async () => {
+    const fallback = server()
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      if (String(input) === '/api/wechat/overview') throw new Error('offline')
+      return fallback(input, init)
+    }))
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: '设置' }))
+
+    expect(await screen.findByText('微信同步服务未连接')).toBeVisible()
+    expect(screen.getByText('请同时启动知了前端与后端服务')).toBeVisible()
+  })
+
+  it('shows a newly synced WeChat insight on the next refresh without duplicates', async () => {
+    vi.useFakeTimers()
+    const fallback = server()
+    const insight = { id: 'i-auto', kind: 'notice', title: '自动出现的微信洞察', detail: '整理后的内容', group: '测试授权群', createdAt: '2026-11-24T00:00:00Z', sourceCount: 1 }
+    let overviewCalls = 0
+    vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      if (String(input) === '/api/wechat/overview') {
+        overviewCalls += 1
+        return Response.json({ status: 'connected', lastRun: { status: 'idle', source_mode: 'encrypted_wal', finished_at: '2026-11-24T00:00:00Z', error: null }, analysis: null, insights: overviewCalls === 1 ? [] : [insight] })
+      }
+      return fallback(input, init)
+    }))
+    render(<App />)
+    await act(async () => { await Promise.resolve() })
+    expect(screen.queryByText('自动出现的微信洞察')).not.toBeInTheDocument()
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(7000) })
+    expect(screen.getAllByText('自动出现的微信洞察')).toHaveLength(1)
+
+    await act(async () => { await vi.advanceTimersByTimeAsync(7000) })
+    expect(screen.getAllByText('自动出现的微信洞察')).toHaveLength(1)
+    vi.useRealTimers()
   })
 })
