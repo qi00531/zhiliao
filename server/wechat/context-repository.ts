@@ -69,7 +69,7 @@ export class WechatContextRepository {
        ), created as (
          insert into wechat_context_batches
            (workspace_id,session_id,first_message_at,last_message_at,quiet_until)
-         select $1,$2,$3,$3,$3 + interval '60 seconds'
+         select $1,$2,$3::timestamptz,$3::timestamptz,$3::timestamptz + interval '60 seconds'
          where not exists (select 1 from selected)
          on conflict (workspace_id, session_id) where status='open' do nothing
          returning id
@@ -77,8 +77,8 @@ export class WechatContextRepository {
          select id from selected union all select id from created
        ), extended as (
          update wechat_context_batches b set
-           last_message_at=greatest(b.last_message_at,$3),
-           quiet_until=greatest(b.last_message_at,$3) + interval '60 seconds',
+           last_message_at=greatest(b.last_message_at,$3::timestamptz),
+           quiet_until=greatest(b.last_message_at,$3::timestamptz) + interval '60 seconds',
            updated_at=now()
          from batch where b.id=batch.id returning b.id
        )
@@ -98,8 +98,8 @@ export class WechatContextRepository {
       if (!batchId) throw new Error('WECHAT_CONTEXT_BATCH_UNAVAILABLE')
       await client.query(
         `update wechat_context_batches b set
-           last_message_at=greatest(b.last_message_at,$3),
-           quiet_until=greatest(b.last_message_at,$3) + interval '60 seconds',
+           last_message_at=greatest(b.last_message_at,$3::timestamptz),
+           quiet_until=greatest(b.last_message_at,$3::timestamptz) + interval '60 seconds',
            updated_at=now()
          where b.workspace_id=$1 and b.id=$2`,
         [this.workspaceId, batchId, input.sentAt],
@@ -125,8 +125,8 @@ export class WechatContextRepository {
         `select id, session_id from wechat_context_batches
          where workspace_id=$1
            and status in ('open','retryable','not_configured')
-           and quiet_until <= $2
-           and (status <> 'not_configured' or updated_at <= $2 - interval '60 seconds')
+           and quiet_until <= $2::timestamptz
+           and (status <> 'not_configured' or updated_at <= $2::timestamptz - interval '60 seconds')
          order by quiet_until, created_at
          for update skip locked
          limit 1`,
@@ -310,7 +310,7 @@ export class WechatContextRepository {
       `update wechat_context_batches set
          status='retryable', claimed_at=null, updated_at=now()
        where workspace_id=$1 and status='processing'
-         and claimed_at < $2 - interval '10 minutes'`,
+         and claimed_at < $2::timestamptz - interval '10 minutes'`,
       [this.workspaceId, now],
     )
     return result.rowCount ?? 0
@@ -335,7 +335,7 @@ export class WechatContextRepository {
        join wechat_authorized_sessions a
          on a.workspace_id=i.workspace_id and a.session_id=i.session_id and a.enabled
        where i.workspace_id=$1
-       order by i.created_at desc, i.id desc
+       order by i.created_at desc, i.kind, i.title, i.detail, i.id
        limit $2`,
       [this.workspaceId, Math.min(Math.max(limit, 1), 50)],
     )
