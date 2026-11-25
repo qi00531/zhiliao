@@ -1,8 +1,17 @@
 import type { Pool, PoolClient } from 'pg'
+import type { WechatContextAnalysis, WechatContextInput, WechatContextMessage } from './context-types'
 
 export interface ClaimedWechatBatch {
   batchId: string
   sessionId: string
+}
+
+interface MemberRow {
+  snapshot_id: string
+  role: 'current' | 'context'
+  sent_at: Date
+  sender_id: string
+  content_text: string
 }
 
 /**
@@ -110,5 +119,165 @@ export class WechatContextRepository {
     } finally {
       client.release()
     }
+  }
+
+  /**
+   * Freezes the historical window on first load and returns the batch input in
+   * ascending time order. Retries reuse the frozen membership rows.
+   */
+  async loadInput(batchId: string): Promise<WechatContextInput | null> {
+    await this.pool.query(
+      `with remaining as (
+         select greatest(50 - count(*), 0)::int as capacity
+         from wechat_context_batch_messages
+         where workspace_id=$1 and batch_id=$2 and role='current'
+       ), candidates as (
+         select m.snapshot_id,
+                row_number() over (order by m.sent_at desc, m.local_id desc) as position
+         from wechat_context_batches b
+         join wechat_seen_messages m
+           on m.workspace_id=b.workspace_id and m.session_id=b.session_id
+          and m.ingest_status='ingested' and m.snapshot_id is not null
+          and m.sent_at >= b.first_message_at - interval '30 minutes'
+          and m.sent_at < b.first_message_at
+         where b.workspace_id=$1 and b.id=$2
+       )
+       insert into wechat_context_batch_messages
+         (workspace_id,batch_id,snapshot_id,role,position)
+       select $1,$2,c.snapshot_id,'context',c.position
+       from candidates c, remaining r
+       where c.position <= r.capacity
+         and not exists (
+           select 1 from wechat_context_batch_messages x
+           where x.workspace_id=$1 and x.batch_id=$2 and x.role='context'
+         )
+       on conflict (workspace_id,batch_id,snapshot_id) do nothing`,
+      [this.workspaceId, batchId],
+    )
+
+    const batch = await this.pool.query<{ id: string; group_name: string }>(
+      `select b.id, coalesce(a.display_name, b.session_id) as group_name
+       from wechat_context_batches b
+       left join wechat_authorized_sessions a
+         on a.workspace_id=b.workspace_id and a.session_id=b.session_id
+       where b.workspace_id=$1 and b.id=$2`,
+      [this.workspaceId, batchId],
+    )
+    const header = batch.rows[0]
+    if (!header) return null
+
+    const members = await this.pool.query<MemberRow>(
+      `select m.snapshot_id, m.role, s.sent_at, s.sender_id, snap.content_text
+       from wechat_context_batch_messages m
+       join wechat_seen_messages s
+         on s.workspace_id=m.workspace_id and s.snapshot_id=m.snapshot_id
+       join information_snapshots snap on snap.id=m.snapshot_id
+       where m.workspace_id=$1 and m.batch_id=$2
+         and (m.role='current' or s.sent_at >= (
+           select b.first_message_at - interval '30 minutes'
+           from wechat_context_batches b where b.workspace_id=$1 and b.id=$2))
+       order by s.sent_at asc, s.local_id asc
+       limit 50`,
+      [this.workspaceId, batchId],
+    )
+
+    const messages: WechatContextMessage[] = members.rows
+      .map((row) => ({
+        snapshotId: row.snapshot_id,
+        sentAt: row.sent_at,
+        senderId: row.sender_id,
+        text: row.content_text,
+        role: row.role,
+      }))
+      .sort((left, right) => left.sentAt.getTime() - right.sentAt.getTime())
+
+    return { batchId, group: header.group_name, messages }
+  }
+
+  async complete(batchId: string, result: WechatContextAnalysis): Promise<void> {
+    const client = await this.pool.connect()
+    try {
+      await client.query('begin')
+      for (const item of result.items) {
+        const inserted = await client.query<{ id: string }>(
+          `insert into wechat_insights
+             (workspace_id,batch_id,session_id,kind,title,detail,normalized_key,model)
+           select $1,b.id,b.session_id,$2,$3,$4,$5,$6
+           from wechat_context_batches b
+           where b.workspace_id=$1 and b.id=$7
+           on conflict (workspace_id,batch_id,normalized_key) do nothing
+           returning id`,
+          [this.workspaceId, item.kind, item.title, item.detail, item.normalizedKey, result.model, batchId],
+        )
+        let insightId = inserted.rows[0]?.id
+        if (!insightId) {
+          const existing = await client.query<{ id: string }>(
+            `select id from wechat_insights
+             where workspace_id=$1 and batch_id=$2 and normalized_key=$3`,
+            [this.workspaceId, batchId, item.normalizedKey],
+          )
+          insightId = existing.rows[0]?.id
+        }
+        if (!insightId) continue
+        for (const [position, snapshotId] of item.sourceMessageIds.entries()) {
+          await client.query(
+            `insert into wechat_insight_sources
+               (workspace_id,insight_id,snapshot_id,position)
+             values ($1,$2,$3,$4)
+             on conflict (workspace_id, insight_id, snapshot_id) do nothing`,
+            [this.workspaceId, insightId, snapshotId, position],
+          )
+        }
+      }
+      const status = result.items.length > 0 ? 'completed' : 'empty'
+      await client.query(
+        `update wechat_context_batches set
+           status='${status}', model=$3, completed_at=now(), claimed_at=null,
+           last_error_code=null, last_error_message=null, updated_at=now()
+         where workspace_id=$1 and id=$2`,
+        [this.workspaceId, batchId, result.model],
+      )
+      await client.query('commit')
+    } catch (error) {
+      await client.query('rollback')
+      throw error
+    } finally {
+      client.release()
+    }
+  }
+
+  async markNotConfigured(batchId: string): Promise<void> {
+    await this.pool.query(
+      `update wechat_context_batches set
+         status='not_configured', claimed_at=null,
+         last_error_code='AI_NOT_CONFIGURED', last_error_message='模型尚未配置',
+         updated_at=now()
+       where workspace_id=$1 and id=$2`,
+      [this.workspaceId, batchId],
+    )
+  }
+
+  async markFailure(batchId: string, code: string, message: string, retryable: boolean): Promise<void> {
+    await this.pool.query(
+      `update wechat_context_batches set
+         status=case when $4 and attempt_count < 3 then 'retryable' else 'failed' end,
+         claimed_at=null,
+         last_error_code=$2,
+         last_error_message=$3,
+         updated_at=now()
+       where workspace_id=$1 and id=$5`,
+      [this.workspaceId, code, message.slice(0, 500), retryable, batchId],
+    )
+  }
+
+  async recoverStaleClaims(now = new Date()): Promise<number> {
+    const result = await this.pool.query(
+      `update wechat_context_batches set
+         status='retryable', claimed_at=null, updated_at=now()
+       where workspace_id=$1 and status='processing'
+         and claimed_at < $2 - interval '10 minutes'`,
+      [this.workspaceId, now],
+    )
+    return result.rowCount ?? 0
   }
 }
