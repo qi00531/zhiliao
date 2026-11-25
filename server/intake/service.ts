@@ -5,6 +5,7 @@ import type { SnapshotInput } from '../information/repository'
 import type { IntakeResult } from './types'
 import { parseFeed } from '../rss/parse-feed'
 import { sha256 } from '../rss/fingerprint'
+import { extractDocumentText } from './extract-document'
 
 type InitialMode = 'latest-20' | 'from-now'
 type SaveResult = { sourceId: string; documentId: string; snapshotId: string; created: boolean }
@@ -93,7 +94,7 @@ export function createIntakeService(deps: Dependencies) {
     classifyFile({ name: file.name, mimeType: file.mimeType, size: file.bytes.byteLength })
     const hash = fileHash(file.bytes)
     const mimeType = file.mimeType || 'application/octet-stream'
-    const contentText = mimeType === 'text/plain' || mimeType === 'text/markdown' ? file.bytes.toString('utf8').slice(0, 100_000) : ''
+    const contentText = await extractDocumentText({ ...file, mimeType })
     return save({
       kind: 'file', canonicalKey: `sha256:${hash}`, stableKey: 'file', title: file.name,
       mimeType, contentText, contentBytes: file.bytes, contentSha256: hash,

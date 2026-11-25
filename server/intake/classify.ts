@@ -2,9 +2,9 @@ import { extname } from 'node:path'
 import { IntakeError } from './types'
 
 const MAX_FILE_BYTES = 10 * 1024 * 1024
-const documentMimeTypes = new Set(['application/pdf', 'text/plain', 'text/markdown'])
+const documentMimeTypes = new Set(['application/pdf', 'text/plain', 'text/markdown', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'])
 const imageMimeTypes = new Set(['image/png', 'image/jpeg', 'image/webp'])
-const documentExtensions = new Set(['.pdf', '.txt', '.md', '.markdown'])
+const documentExtensions = new Set(['.pdf', '.docx', '.txt', '.md', '.markdown'])
 const imageExtensions = new Set(['.png', '.jpg', '.jpeg', '.webp'])
 const audioExtensions = new Set(['.mp3', '.m4a', '.wav', '.ogg', '.webm', '.aac', '.flac'])
 

@@ -30,7 +30,7 @@ describe('readConfig', () => {
       baseUrl: 'https://api.example.com/v1',
       apiKey: 'secret-key',
       model: 'example-model',
-      timeoutMs: 30_000,
+      timeoutMs: 90_000,
     })
   })
 

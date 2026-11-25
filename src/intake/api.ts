@@ -28,7 +28,8 @@ export function createIntakeApi(request?: Fetcher) {
     async upload(file: File) {
       const form = new FormData()
       form.append('file', file)
-      return readResponse(await send('/api/intake/file', { method: 'POST', body: form }))
+      const isChatgpt = /^(?:conversations(?:[-_]\d+)?\.json|.+\.zip)$/i.test(file.name)
+      return readResponse(await send(isChatgpt ? '/api/intake/chatgpt' : '/api/intake/file', { method: 'POST', body: form }))
     },
   }
 }

@@ -9,11 +9,13 @@ export class KnowledgeError extends Error {
   }
 }
 
-export function createKnowledgeService(repository: Pick<KnowledgeRepository, 'getSuggestion' | 'upsertConfirmedTopic' | 'listTopics' | 'getTopic'>) {
+export function createKnowledgeService(repository: Pick<KnowledgeRepository, 'getSuggestion' | 'upsertConfirmedTopic' | 'listTopics' | 'getTopic' | 'listChatSuggestions' | 'linkTopics'>) {
   return {
     listTopics: () => repository.listTopics(),
     getTopic: (id: string) => repository.getTopic(id),
+    linkTopics: (id: string, relatedId: string) => repository.linkTopics(id, relatedId),
     getSuggestion: (snapshotId: string) => repository.getSuggestion(snapshotId),
+    listChatSuggestions: () => repository.listChatSuggestions(),
     async confirm(input: { snapshotId: string; topicId?: string }) {
       const suggestion = await repository.getSuggestion(input.snapshotId)
       if (!suggestion) throw new KnowledgeError('ANALYSIS_NOT_READY', '分析尚未完成')

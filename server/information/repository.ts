@@ -3,7 +3,7 @@ import type { Pool, PoolClient } from 'pg'
 type Queryable = Pool | PoolClient
 
 export interface SnapshotInput {
-  kind: 'text' | 'webpage' | 'file' | 'rss'
+  kind: 'text' | 'webpage' | 'file' | 'rss' | 'chatgpt' | 'wechat'
   canonicalKey: string
   stableKey: string
   title: string
@@ -90,5 +90,9 @@ export class InformationRepository {
 
   saveRssSnapshot(target: Queryable, input: RssSnapshotInput) {
     return this.persist(target, input)
+  }
+
+  saveSnapshotInTransaction(client: PoolClient, input: SnapshotInput) {
+    return this.persist(client, input)
   }
 }

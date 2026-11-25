@@ -1,16 +1,20 @@
 import { useCallback, useState } from 'react'
 import { knowledgeApi } from './api'
-import type { KnowledgeTopicDetail, KnowledgeTopicSummary } from './types'
+import type { ChatKnowledgeSuggestion, KnowledgeTopicDetail, KnowledgeTopicSummary } from './types'
 
 export function useKnowledge() {
   const [topics, setTopics] = useState<KnowledgeTopicSummary[]>([])
+  const [chatSuggestions, setChatSuggestions] = useState<ChatKnowledgeSuggestion[]>([])
   const [selected, setSelected] = useState<KnowledgeTopicDetail | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
 
   const load = useCallback(async () => {
     setLoading(true)
-    try { setTopics(await knowledgeApi.listTopics()); setError('') }
+    try {
+      const [nextTopics, nextSuggestions] = await Promise.all([knowledgeApi.listTopics(), knowledgeApi.listChatSuggestions().catch(() => [])])
+      setTopics(nextTopics); setChatSuggestions(nextSuggestions); setError('')
+    }
     catch (reason) { setError(reason instanceof Error ? reason.message : '暂时无法读取知识库') }
     finally { setLoading(false) }
   }, [])
@@ -26,8 +30,14 @@ export function useKnowledge() {
   const confirm = useCallback(async (snapshotId: string, topicId?: string) => {
     const topic = await knowledgeApi.confirm(snapshotId, topicId)
     setTopics((current) => [topic, ...current.filter((item) => item.id !== topic.id)])
+    setChatSuggestions((current) => current.filter((item) => item.snapshotId !== snapshotId))
     return topic
   }, [])
 
-  return { topics, selected, loading, error, load, select, confirm }
+  const linkTopics = useCallback(async (id: string, relatedId: string) => {
+    const topic = await knowledgeApi.linkTopics(id, relatedId)
+    setSelected(topic)
+  }, [])
+
+  return { topics, chatSuggestions, selected, loading, error, load, select, confirm, linkTopics }
 }

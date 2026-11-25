@@ -7,6 +7,7 @@ export interface AnalysisJob {
   title: string
   contentText: string
   attemptCount: number
+  hasAnalysis: boolean
 }
 
 export class AnalysisRepository {
@@ -17,10 +18,11 @@ export class AnalysisRepository {
     try {
       await client.query('begin')
       const result = await client.query(
-        `select j.id, j.snapshot_id, d.title, s.content_text, j.attempt_count
+        `select j.id, j.snapshot_id, d.title, s.content_text, j.attempt_count,(a.snapshot_id is not null) has_analysis
          from content_analysis_jobs j
          join information_snapshots s on s.id=j.snapshot_id
          join information_documents d on d.id=s.document_id
+         left join content_analyses a on a.snapshot_id=j.snapshot_id
          where j.workspace_id=$1 and j.status in ('pending','failed') and j.next_attempt_at <= now()
          order by j.next_attempt_at,j.created_at for update of j skip locked limit 1`, [this.workspaceId],
       )
@@ -33,7 +35,7 @@ export class AnalysisRepository {
       await client.query('commit')
       return {
         jobId: row.id, snapshotId: row.snapshot_id, title: row.title, contentText: row.content_text,
-        attemptCount: updated.rows[0].attempt_count,
+        attemptCount: updated.rows[0].attempt_count, hasAnalysis: row.has_analysis,
       }
     } catch (error) {
       await client.query('rollback')
@@ -47,14 +49,14 @@ export class AnalysisRepository {
       await client.query('begin')
       await client.query(
         `insert into content_analyses
-         (snapshot_id,analysis_version,summary,categories,reusable,topic_suggestion,relation_reason,evidence_refs,model,completed_at)
-         select snapshot_id,analysis_version,$2,$3::jsonb,$4,$5,$6,$7::jsonb,$8,now()
+         (snapshot_id,analysis_version,summary,key_points,categories,reusable,topic_suggestion,relation_reason,evidence_refs,model,completed_at)
+         select snapshot_id,analysis_version,$2,$9::jsonb,$3::jsonb,$4,$5,$6,$7::jsonb,$8,now()
          from content_analysis_jobs where id=$1
-         on conflict (snapshot_id) do update set analysis_version=excluded.analysis_version,summary=excluded.summary,
-         categories=excluded.categories,reusable=excluded.reusable,topic_suggestion=excluded.topic_suggestion,
-         relation_reason=excluded.relation_reason,evidence_refs=excluded.evidence_refs,model=excluded.model,completed_at=now()`,
+         on conflict (snapshot_id) do update set key_points=excluded.key_points,
+         evidence_refs=case when content_analyses.evidence_refs='[]'::jsonb then excluded.evidence_refs else content_analyses.evidence_refs end,
+         completed_at=now()`,
         [jobId, result.summary, JSON.stringify(result.categories), result.reusable, result.topicSuggestion,
-          result.relationReason, JSON.stringify(result.evidenceRefs), result.model],
+          result.relationReason, JSON.stringify(result.evidenceRefs), result.model, JSON.stringify(result.keyPoints ?? [])],
       )
       await client.query(
         `update content_analysis_jobs set status='completed',last_error_code=null,last_error_message=null,updated_at=now()
@@ -65,6 +67,18 @@ export class AnalysisRepository {
       await client.query('rollback')
       throw error
     } finally { client.release() }
+  }
+
+  async markPointsCompleted(jobId: string, keyPoints: string[]) {
+    const client = await this.pool.connect()
+    try {
+      await client.query('begin')
+      const updated = await client.query(`update content_analyses a set key_points=$2::jsonb,completed_at=now()
+        from content_analysis_jobs j where j.id=$1 and a.snapshot_id=j.snapshot_id returning a.snapshot_id`, [jobId, JSON.stringify(keyPoints)])
+      if (!updated.rowCount) throw new Error('ANALYSIS_NOT_FOUND')
+      await client.query(`update content_analysis_jobs set status='completed',last_error_code=null,last_error_message=null,updated_at=now() where id=$1`, [jobId])
+      await client.query('commit')
+    } catch (error) { await client.query('rollback'); throw error } finally { client.release() }
   }
 
   async markFailure(jobId: string, code: string, message: string, retryable: boolean) {

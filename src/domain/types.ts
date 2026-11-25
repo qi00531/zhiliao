@@ -7,6 +7,7 @@ export interface EvidenceViewModel {
   excerpt: string
   locator: string
   url?: string | null
+  related?: Array<{ snapshotId: string; title: string }>
 }
 
 export type WatchFrequency = 'adaptive' | 'immediate' | 'daily' | 'weekly' | 'manual'

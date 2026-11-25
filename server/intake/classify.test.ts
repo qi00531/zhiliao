@@ -17,6 +17,7 @@ describe('intake classification', () => {
 
   it('classifies supported document and audio files', () => {
     expect(classifyFile({ name: 'brief.pdf', mimeType: 'application/pdf', size: 20 })).toEqual({ kind: 'file', fileKind: 'document' })
+    expect(classifyFile({ name: 'brief.docx', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', size: 20 })).toEqual({ kind: 'file', fileKind: 'document' })
     expect(classifyFile({ name: 'note.md', mimeType: '', size: 20 })).toEqual({ kind: 'file', fileKind: 'document' })
     expect(classifyFile({ name: 'memo.m4a', mimeType: 'audio/mp4', size: 20 })).toEqual({ kind: 'file', fileKind: 'audio' })
   })

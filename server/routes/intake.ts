@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyReply } from 'fastify'
 import { z } from 'zod'
 import type { IntakeResult } from '../intake/types'
 import { IntakeError } from '../intake/types'
+import { ChatgptImportError } from '../chatgpt/parse-export'
 
 const bodySchema = z.object({
   value: z.string().trim().min(1),
@@ -12,6 +13,7 @@ const bodySchema = z.object({
 export interface IntakeRouteDependencies {
   intakeText(value: string, initialMode: 'latest-20' | 'from-now'): Promise<IntakeResult>
   intakeFile(file: { name: string; mimeType: string; bytes: Buffer }): Promise<IntakeResult>
+  importChatgpt?(file: { name: string; bytes: Buffer }): Promise<unknown>
 }
 
 function sendError(reply: FastifyReply, error: unknown) {
@@ -45,6 +47,22 @@ export function registerIntakeRoutes(app: FastifyInstance, service: IntakeRouteD
         return reply.status(413).send({ error: { code: 'FILE_TOO_LARGE', message: '文件不能超过 10 MB' } })
       }
       return sendError(reply, error)
+    }
+  })
+
+  if (service.importChatgpt) app.post('/api/intake/chatgpt', async (request, reply) => {
+    try {
+      const file = await request.file({ limits: { files: 1, fileSize: 100 * 1024 * 1024 } })
+      if (!file) return reply.status(400).send({ error: { code: 'INVALID_REQUEST', message: '请选择 ChatGPT 导出文件' } })
+      return reply.status(201).send(await service.importChatgpt!({ name: file.filename, bytes: await file.toBuffer() }))
+    } catch (error) {
+      if (error instanceof app.multipartErrors.RequestFileTooLargeError) {
+        return reply.status(413).send({ error: { code: 'CHAT_EXPORT_TOO_LARGE', message: '导出文件不能超过 100 MB' } })
+      }
+      if (error instanceof ChatgptImportError) {
+        return reply.status(error.statusCode).send({ error: { code: error.code, message: error.message } })
+      }
+      throw error
     }
   })
 }

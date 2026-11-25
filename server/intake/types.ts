@@ -20,6 +20,8 @@ export type IntakeErrorCode =
   | 'FETCH_TIMEOUT'
   | 'UPSTREAM_REJECTED'
   | 'UNSUPPORTED_CONTENT'
+  | 'DOCUMENT_HAS_NO_TEXT'
+  | 'DOCUMENT_PARSE_FAILED'
 
 export class IntakeError extends Error {
   constructor(

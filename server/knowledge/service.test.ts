@@ -9,7 +9,7 @@ const suggestion: KnowledgeSuggestion = {
 }
 
 const topic: KnowledgeTopicDetail = {
-  id: 'topic-1', title: '信息变化检测', summary: '稳定摘要', primaryCategory: '信息管理', sourceCount: 1, sources: [],
+  id: 'topic-1', title: '信息变化检测', summary: '稳定摘要', primaryCategory: '信息管理', sourceCount: 1, sources: [], related: [],
 }
 
 function repository(value: KnowledgeSuggestion | null = suggestion) {
@@ -17,6 +17,7 @@ function repository(value: KnowledgeSuggestion | null = suggestion) {
     getSuggestion: vi.fn(async () => value),
     upsertConfirmedTopic: vi.fn(async () => topic),
     listTopics: vi.fn(async () => [topic]), getTopic: vi.fn(async () => topic),
+    listChatSuggestions: vi.fn(async () => []), linkTopics: vi.fn(async () => topic),
   }
 }
 

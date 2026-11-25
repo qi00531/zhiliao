@@ -4,6 +4,7 @@ import type { AnalysisJob } from './repository'
 interface WorkerRepository {
   claimNext(): Promise<AnalysisJob | null>
   markCompleted(jobId: string, result: Awaited<ReturnType<SnapshotAnalyzer['analyze']>>): Promise<void>
+  markPointsCompleted?(jobId: string, keyPoints: string[]): Promise<void>
   markFailure(jobId: string, code: string, message: string, retryable: boolean): Promise<void>
   markNotConfigured(jobId: string): Promise<void>
 }
@@ -24,8 +25,14 @@ export function createAnalysisWorker({ repository, analyzer, intervalMs }: {
       if (!job) return
       if (!analyzer) { await repository.markNotConfigured(job.jobId); return }
       try {
-        const result = await analyzer.analyze({ snapshotId: job.snapshotId, title: job.title, contentText: job.contentText })
-        await repository.markCompleted(job.jobId, result)
+        const input = { snapshotId: job.snapshotId, title: job.title, contentText: job.contentText }
+        if (job.hasAnalysis && analyzer.analyzePoints && repository.markPointsCompleted) {
+          const points = await analyzer.analyzePoints(input)
+          await repository.markPointsCompleted(job.jobId, points)
+        } else {
+          const result = await analyzer.analyze(input)
+          await repository.markCompleted(job.jobId, result)
+        }
       } catch (error) {
         const known = error instanceof AnalysisError || (
           error instanceof Error && typeof (error as AnalysisError).code === 'string' && typeof (error as AnalysisError).retryable === 'boolean'

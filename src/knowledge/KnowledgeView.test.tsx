@@ -34,8 +34,24 @@ describe('KnowledgeView', () => {
     expect(onEvidence).toHaveBeenCalledWith(selected.sources[0])
   })
 
+  it('shows grounded points and opens linked knowledge', async () => {
+    const onSelect = vi.fn()
+    render(<KnowledgeView topics={[topic, { ...topic, id: 'topic-2', title: '相关方法' }]} selected={{ ...topic, sources: [], keyPoints: ['第一步核对原文', '第二步保存证据'], related: [{ id: 'topic-2', title: '相关方法' }] }} onSelect={onSelect} onEvidence={vi.fn()} />)
+    expect(screen.getByText('第一步核对原文')).toBeVisible()
+    await userEvent.click(screen.getByRole('button', { name: /相关方法/ }))
+    expect(onSelect).toHaveBeenCalledWith('topic-2')
+  })
+
   it('shows a quiet empty state', () => {
     render(<KnowledgeView topics={[]} selected={null} onSelect={vi.fn()} onEvidence={vi.fn()} />)
     expect(screen.getByText('还没有知识')).toBeVisible()
+  })
+
+  it('shows analyzed knowledge for confirmation before any topic is saved', () => {
+    const confirm = vi.fn()
+    render(<KnowledgeView topics={[]} selected={null} onSelect={vi.fn()} onEvidence={vi.fn()} onConfirmChat={confirm}
+      chatSuggestions={[{ snapshotId: 's1', title: '对话', summary: '交叉核对多个信源。', categories: ['研究'], reusable: true, topicSuggestion: '多源核对', relationReason: '', sourceUrl: null, locator: '消息 1', excerpt: '原文' }]} />)
+    expect(screen.getByText('多源核对')).toBeVisible()
+    expect(screen.queryByText('还没有知识')).not.toBeInTheDocument()
   })
 })

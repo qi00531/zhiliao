@@ -6,6 +6,7 @@ const confirmSchema = z.object({ snapshotId: z.string().min(1), topicId: z.strin
 
 export async function registerKnowledgeRoutes(app: FastifyInstance, knowledge: KnowledgeService) {
   app.get('/api/knowledge/topics', async () => ({ topics: await knowledge.listTopics() }))
+  app.get('/api/knowledge/chat-suggestions', async () => ({ suggestions: await knowledge.listChatSuggestions() }))
 
   app.get<{ Params: { id: string } }>('/api/knowledge/topics/:id', async (request, reply) => {
     const topic = await knowledge.getTopic(request.params.id)
@@ -17,6 +18,13 @@ export async function registerKnowledgeRoutes(app: FastifyInstance, knowledge: K
     const suggestion = await knowledge.getSuggestion(request.params.snapshotId)
     if (!suggestion) return reply.status(404).send({ error: { code: 'SUGGESTION_NOT_FOUND', message: '知识建议尚未生成' } })
     return suggestion
+  })
+
+  app.post<{ Params: { id: string } }>('/api/knowledge/topics/:id/links', async (request, reply) => {
+    const parsed = z.object({ relatedId: z.string().uuid() }).safeParse(request.body)
+    if (!parsed.success) return reply.status(400).send({ error: { code: 'INVALID_REQUEST' } })
+    try { return await knowledge.linkTopics(request.params.id, parsed.data.relatedId) }
+    catch { return reply.status(404).send({ error: { code: 'TOPIC_NOT_FOUND', message: '知识主题不存在' } }) }
   })
 
   app.post('/api/knowledge/confirm', async (request, reply) => {

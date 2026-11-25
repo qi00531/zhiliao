@@ -68,10 +68,17 @@ describe('unified intake service', () => {
     await expect(service.intakeText('https://www.reuters.com/', 'latest-20')).rejects.toMatchObject({ code: 'ACCESS_RESTRICTED', message: '该网站限制直接读取' })
   })
 
-  it('stores a supported file as one immutable snapshot', async () => {
+  it('stores extracted document text with the immutable file snapshot', async () => {
     const deps = dependencies()
     const service = createIntakeService(deps)
-    await expect(service.intakeFile({ name: 'brief.pdf', mimeType: 'application/pdf', bytes: Buffer.from('pdf') })).resolves.toMatchObject({ kind: 'file', status: 'saved' })
-    expect(deps.repository.saveSnapshot).toHaveBeenCalledWith(expect.objectContaining({ title: 'brief.pdf', mimeType: 'application/pdf', contentBytes: Buffer.from('pdf') }))
+    await expect(service.intakeFile({ name: 'brief.txt', mimeType: 'text/plain', bytes: Buffer.from('可复用的经验') })).resolves.toMatchObject({ kind: 'file', status: 'saved', analysisStatus: 'pending' })
+    expect(deps.repository.saveSnapshot).toHaveBeenCalledWith(expect.objectContaining({ title: 'brief.txt', contentText: '可复用的经验', contentBytes: Buffer.from('可复用的经验') }))
+  })
+
+  it('rejects an unreadable PDF instead of claiming it was analyzed', async () => {
+    const deps = dependencies()
+    const service = createIntakeService(deps)
+    await expect(service.intakeFile({ name: 'broken.pdf', mimeType: 'application/pdf', bytes: Buffer.from('pdf') })).rejects.toMatchObject({ code: 'DOCUMENT_PARSE_FAILED' })
+    expect(deps.repository.saveSnapshot).not.toHaveBeenCalled()
   })
 })

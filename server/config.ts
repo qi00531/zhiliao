@@ -11,7 +11,7 @@ const configSchema = z.object({
   AI_BASE_URL: z.string().url().optional(),
   AI_API_KEY: z.string().min(1).optional(),
   AI_MODEL: z.string().min(1).optional(),
-  AI_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
+  AI_TIMEOUT_MS: z.coerce.number().int().positive().default(90_000),
   COLLECTION_INGEST_KEY: z.string().min(16).optional(),
 }).superRefine((value, context) => {
   const configured = [value.AI_BASE_URL, value.AI_API_KEY, value.AI_MODEL].filter(Boolean).length

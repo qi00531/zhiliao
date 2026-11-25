@@ -6,7 +6,7 @@ const itemTime = (item: RssItemDto) => new Intl.DateTimeFormat('zh-CN', {
   month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
 }).format(new Date(item.publishedAt ?? item.firstSeenAt))
 
-export function RssItem({ item, onEvidence, onSaveKnowledge }: { item: RssItemDto; onEvidence: (item: RssItemDto) => void; onSaveKnowledge?: (item: RssItemDto) => Promise<void> }) {
+export function RssItem({ item, onEvidence, onSaveKnowledge, onAcknowledge }: { item: RssItemDto; onEvidence: (item: RssItemDto) => void; onSaveKnowledge?: (item: RssItemDto) => Promise<void>; onAcknowledge?: (item: RssItemDto) => void }) {
   const [open, setOpen] = useState(false)
   const [saving, setSaving] = useState(false)
   const canSave = item.snapshotId && item.analysis?.status === 'completed' && item.analysis.reusable
@@ -21,6 +21,7 @@ export function RssItem({ item, onEvidence, onSaveKnowledge }: { item: RssItemDt
       <div className="signal__meta"><span className="signal__kind">{item.initialImport ? '首次导入' : '新信息'}</span><span>{item.sourceTitle} · {itemTime(item)}</span></div>
       <h2>{item.title}</h2>
       <div className="signal__actions">
+        {onAcknowledge && <button className="text-action text-action--primary" onClick={() => onAcknowledge(item)}>知道了</button>}
         {item.summaryText && <button className="text-action" aria-expanded={open} aria-label="查看详情" onClick={() => setOpen(!open)}>查看详情<ChevronDown className={open ? 'is-open' : ''} size={14} /></button>}
         <button className="text-action text-action--evidence" aria-label={`查看来源：${item.title}`} onClick={() => onEvidence(item)}><Link2 size={14} />查看来源</button>
       </div>
