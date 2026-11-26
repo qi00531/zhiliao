@@ -328,3 +328,21 @@ npm test -- server/wechat/decrypt.test.ts server/wechat/store.test.ts
 npm run build
 git diff --check
 ```
+
+## 2026-11-25 GitHub Relay 边界与取舍
+
+### 已确定
+
+- GitHub App 只申请 Metadata、Issues、Pull requests、Contents、Actions 的 read 权限；不申请写权限，不订阅普通 `push`。
+- Vercel 只作为薄 HTTP 适配层。验签、状态机、加密和 PostgreSQL repository 位于平台无关的 `github-relay/core.ts`；不使用 Vercel KV、Blob、Queues、Cron 或 `waitUntil()` 承载关键链路。
+- Webhook 必须先对原始字节校验 `X-Hub-Signature-256` 并做常量时间比较，再用 `X-GitHub-Delivery` 去重；加密载荷写入 PostgreSQL 事务成功后才返回 2xx。
+- 载荷使用 AES-256-GCM 加密暂存，最长 7 天；本地领取并确认后立即清空密文、IV 和认证标签，长期只保留 Delivery 去重与处理元数据。
+- 本地领取顺序固定为：Relay 租约 → 本地严格校验与入库事务 → Relay acknowledgement。本地失败只 release，绝不提前 ack。
+- 安装回调中的 `installation_id` 只作候选值；必须用 OAuth 用户身份查询 `/user/installations` 证明关联后才保存。Installation Token 不进入数据库或客户端响应。
+- 设置页默认只常驻连接状态、授权仓库数量、管理仓库和断开连接；Webhook 时间、任务数量和错误码只在异常时折叠展示。
+- 本轮不实现普通 Push 信息流、公共热门仓库推荐、自动评论/改 Issue/合并 PR、GitHub 写权限、桌面端打包或 Vercel 全站迁移。
+
+### 验证边界
+
+- 自动化覆盖 Relay 配置、迁移、加密、投递去重、租约、确认、过期、安装绑定、HTTP 核心与 Vercel/Fastify 同一契约。
+- Vercel 实际部署、GitHub App 注册与真实测试仓库 Webhook 需要外部资源，未完成前不得声称端到端链路通过；具体步骤见 `docs/github-relay-deployment.md`。
