@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { readGithubRelayConfig } from './github/config'
 
 const configSchema = z.object({
   DATABASE_URL: z.string().min(1),
@@ -39,5 +40,6 @@ export function readConfig(env: NodeJS.ProcessEnv) {
       model: value.AI_MODEL,
       timeoutMs: value.AI_TIMEOUT_MS,
     } : null,
+    githubRelay: readGithubRelayConfig(env),
   }
 }
