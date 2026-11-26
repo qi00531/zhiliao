@@ -22,6 +22,10 @@ import { wechatApi, type WechatInsight, type WechatOverview } from './wechat/api
 import { WechatMessages } from './wechat/WechatMessages'
 import { WechatSyncStatus } from './wechat/WechatSyncStatus'
 import { useWechatOverview } from './wechat/useWechatOverview'
+import { githubApi, type GithubInsight, type GithubStatus as GithubStatusValue } from './github/api'
+import { GithubInsights } from './github/GithubInsights'
+import { GithubStatus } from './github/GithubStatus'
+import { useGithubOverview } from './github/useGithubOverview'
 
 type View = 'now' | 'knowledge' | 'settings'
 const sourceIcons = { pdf: FileText, image: Image, url: Globe2, text: Menu }
@@ -41,11 +45,12 @@ function EvidenceDrawer({ evidence, onClose, onRelated }: { evidence: EvidenceVi
       <div className="evidence-locator"><span>定位</span><strong>{evidence.locator}</strong></div>
       {!!evidence.related?.length && <div className="evidence-related"><span>同主题文档</span>{evidence.related.map((item) => <button key={item.snapshotId} onClick={() => onRelated?.(item.snapshotId)}>{item.title}<ArrowRight size={13} /></button>)}</div>}
       <div className="source-viewer-actions"><button className="open-source" disabled={!evidence.url} onClick={() => evidence.url && window.open(evidence.url, '_blank', 'noopener,noreferrer')}>打开原始来源<ExternalLink size={15} /></button></div>
+      {!!evidence.links?.length && <div className="github-source-links">{evidence.links.map((link) => <button key={`${link.label}-${link.url}`} className="open-source" onClick={() => window.open(link.url, '_blank', 'noopener,noreferrer')}>打开 GitHub · {link.label}<ExternalLink size={15} /></button>)}</div>}
     </aside>
   </div>
 }
 
-function SettingsView({ frequency, onFrequency, rssSources, wechat, wechatLoading, wechatError, onRssUpdate, onRssRun }: {
+function SettingsView({ frequency, onFrequency, rssSources, wechat, wechatLoading, wechatError, onRssUpdate, onRssRun, githubStatus, githubStatusLoading, githubStatusError, onGithubConnect, onGithubDisconnect, loadGithubDetails }: {
   frequency: WatchFrequency
   onFrequency: (value: WatchFrequency) => void
   rssSources: RssSourceDto[]
@@ -54,12 +59,26 @@ function SettingsView({ frequency, onFrequency, rssSources, wechat, wechatLoadin
   wechatError: string | null
   onRssUpdate: (id: string, changes: Partial<Pick<RssSourceDto, 'status' | 'frequency'>>) => Promise<unknown>
   onRssRun: (id: string) => Promise<unknown>
+  githubStatus: GithubStatusValue | null
+  githubStatusLoading: boolean
+  githubStatusError: string | null
+  onGithubConnect: () => void
+  onGithubDisconnect: () => void
+  loadGithubDetails: () => Promise<GithubStatusValue>
 }) {
   return <section className="settings-page"><span className="eyebrow">PREFERENCES</span><h1>设置</h1>
     <div className="settings-group"><h2>变化关注</h2><label><span><strong>默认检查频率</strong><small>新关注内容默认使用这个频率</small></span>
       <select aria-label="默认检查频率" value={frequency} onChange={(event) => onFrequency(event.target.value as WatchFrequency)}>
         <option value="adaptive">自适应</option><option value="immediate">尽快</option><option value="daily">每天</option><option value="weekly">每周</option><option value="manual">仅手动</option>
       </select></label></div>
+    <div className="settings-group"><h2>GitHub</h2><GithubStatus
+      status={githubStatus}
+      loading={githubStatusLoading}
+      error={githubStatusError}
+      onConnect={onGithubConnect}
+      onDisconnect={onGithubDisconnect}
+      loadDetails={loadGithubDetails}
+    /></div>
     <div className="settings-group"><h2>微信</h2><WechatSyncStatus overview={wechat} loading={wechatLoading} error={wechatError} /></div>
     <RssSourcesSettings sources={rssSources} onUpdate={onRssUpdate} onRun={onRssRun} />
   </section>
@@ -81,6 +100,10 @@ export default function App() {
   const { sources: rssSources, items: rssItems, load: loadRss, updateSource, runSource } = useRss()
   const { topics, chatSuggestions, selected, load: loadKnowledge, select: selectKnowledge, confirm: confirmKnowledge, linkTopics } = useKnowledge()
   const { overview: wechat, loading: wechatLoading, error: wechatError } = useWechatOverview()
+  const { insights: githubInsights, error: githubError } = useGithubOverview()
+  const [githubStatus, setGithubStatus] = useState<GithubStatusValue | null>(null)
+  const [githubStatusLoading, setGithubStatusLoading] = useState(true)
+  const [githubStatusError, setGithubStatusError] = useState<string | null>(null)
 
   useEffect(() => {
     void loadRss(); void loadKnowledge(); void goalsApi.list().then(setGoals).catch(() => {})
@@ -95,6 +118,29 @@ export default function App() {
     }
     window.addEventListener('keydown', openQuick)
     return () => window.removeEventListener('keydown', openQuick)
+  }, [])
+
+  useEffect(() => {
+    let active = true
+    const load = async () => {
+      try {
+        const next = await githubApi.status()
+        if (active) { setGithubStatus(next); setGithubStatusError(null) }
+      } catch {
+        if (active) setGithubStatusError('GitHub 连接状态不可用')
+      } finally {
+        if (active) setGithubStatusLoading(false)
+      }
+    }
+    void load()
+    const timer = window.setInterval(() => { void load() }, 15_000)
+    const onFocus = () => { void load() }
+    window.addEventListener('focus', onFocus)
+    return () => {
+      active = false
+      window.clearInterval(timer)
+      window.removeEventListener('focus', onFocus)
+    }
   }, [])
 
   const flash = (text: string) => { setNotice(text); window.setTimeout(() => setNotice(''), 2200) }
@@ -124,6 +170,40 @@ export default function App() {
         locator: `微信 · ${detail.group} · ${detail.sources.length} 条消息`, url: null,
       })
     } catch { flash('来源暂时无法读取') }
+  }
+  const openGithubInsight = async (insight: GithubInsight) => {
+    try {
+      const detail = await githubApi.insight(insight.id)
+      const excerpt = detail.sources.map((source) =>
+        `${new Date(source.occurredAt).toLocaleString('zh-CN')} · ${source.actor} · ${source.eventType}/${source.action}\n${source.body}`
+      ).join('\n\n')
+      setEvidence({
+        title: detail.title, kind: 'url', preview: detail.detail, excerpt,
+        locator: `GitHub · ${detail.repository}${detail.number === null ? '' : ` #${detail.number}`} · ${detail.sources.length} 个事件`,
+        url: null,
+        links: detail.sources.map((source, index) => ({
+          label: `${index + 1}. ${source.eventType}/${source.action}`,
+          url: source.sourceUrl,
+        })),
+      })
+    } catch { flash('来源暂时无法读取') }
+  }
+  const connectGithub = async () => {
+    try {
+      const { authorizeUrl } = await githubApi.connect()
+      window.open(authorizeUrl, '_blank', 'noopener,noreferrer')
+    } catch { flash('暂时无法连接 GitHub') }
+  }
+  const disconnectGithub = async () => {
+    try {
+      await githubApi.disconnect()
+      setGithubStatus((current) => ({
+        status: 'reconnect_required',
+        repositoryCount: 0,
+        managementUrl: current?.managementUrl ?? null,
+      }))
+      flash('已断开 GitHub 连接')
+    } catch { flash('暂时无法断开 GitHub') }
   }
   const saveKnowledge = async (item: RssItemDto) => {
     if (!item.snapshotId) return
@@ -155,11 +235,18 @@ export default function App() {
     <nav className="main-nav" aria-label="主导航"><button className={view === 'now' ? 'active' : ''} onClick={() => setView('now')}>现在</button><button className={view === 'knowledge' ? 'active' : ''} onClick={() => { setView('knowledge'); void selectKnowledge(null); void loadKnowledge() }}>知识库</button></nav>
     <div className="topbar__actions"><button className="quiet-button settings-button" aria-label="设置" onClick={() => setView('settings')}><Settings size={17} /></button><button className="import-button" aria-label="导入新信息" onClick={() => setIntakeOpen(true)}><Inbox size={17} /><span>导入新信息</span></button></div>
   </header><main id="top">
-    {view === 'now' && <><GoalBar goals={goals} current={currentGoal} onSelect={selectGoal} onCreate={createGoal} /><GoalChain goal={currentGoal} /><div className="attention-grid"><section className="briefing briefing--real"><div className="section-heading"><div><span className="eyebrow">NOW · {visibleRssItems.length + recentTasks.length + (wechat?.insights.length ?? 0)}</span><h1>现在值得你注意</h1></div></div>
-      <div className="signal-list"><RecentTasks tasks={recentTasks} onUpdate={(id, action) => { void updateRecentTask(id, action) }} onSource={(task) => setEvidence({ title: task.conversationTitle, kind: 'text', preview: task.title, excerpt: task.excerpt, locator: task.locator, url: task.sourceUrl })} /><WechatMessages insights={wechat?.insights ?? []} onSource={(insight) => { void openWechatInsight(insight) }} />{visibleRssItems.length > 0 ? <RssItems items={visibleRssItems} onEvidence={(item) => { void openRssEvidence(item) }} onSaveKnowledge={saveKnowledge} onAcknowledge={acknowledge} /> : recentTasks.length === 0 && !wechat?.insights.length && <div className={`empty-briefing${wechatError ? ' empty-briefing--warning' : ''}`}><strong>{wechatError || '暂时没有新信息'}</strong><span>{wechatError ? '请同时启动知了前端与后端服务。' : '接入信源后，重要更新会出现在这里。'}</span></div>}</div>
+    {view === 'now' && <><GoalBar goals={goals} current={currentGoal} onSelect={selectGoal} onCreate={createGoal} /><GoalChain goal={currentGoal} /><div className="attention-grid"><section className="briefing briefing--real"><div className="section-heading"><div><span className="eyebrow">NOW · {visibleRssItems.length + recentTasks.length + (wechat?.insights.length ?? 0) + githubInsights.length}</span><h1>现在值得你注意</h1></div></div>
+      <div className="signal-list"><RecentTasks tasks={recentTasks} onUpdate={(id, action) => { void updateRecentTask(id, action) }} onSource={(task) => setEvidence({ title: task.conversationTitle, kind: 'text', preview: task.title, excerpt: task.excerpt, locator: task.locator, url: task.sourceUrl })} /><WechatMessages insights={wechat?.insights ?? []} onSource={(insight) => { void openWechatInsight(insight) }} /><GithubInsights insights={githubInsights} onSource={(insight) => { void openGithubInsight(insight) }} />{visibleRssItems.length > 0 ? <RssItems items={visibleRssItems} onEvidence={(item) => { void openRssEvidence(item) }} onSaveKnowledge={saveKnowledge} onAcknowledge={acknowledge} /> : recentTasks.length === 0 && !wechat?.insights.length && githubInsights.length === 0 && <div className={`empty-briefing${wechatError || githubError ? ' empty-briefing--warning' : ''}`}><strong>{wechatError || githubError || '暂时没有新信息'}</strong><span>{wechatError || githubError ? '请同时启动知了前端与后端服务。' : '接入信源后，重要更新会出现在这里。'}</span></div>}</div>
     </section><KnownBoard items={knownItems} onSource={(item) => { void openRssEvidence(item) }} /></div></>}
     {view === 'knowledge' && <KnowledgeView topics={topics} chatSuggestions={chatSuggestions} selected={selected} onSelect={(id) => { void selectKnowledge(id) }} onEvidence={openKnowledgeEvidence} onLink={(id, relatedId) => { void linkTopics(id, relatedId).catch((reason) => flash(reason instanceof Error ? reason.message : '暂时无法关联')) }} onConfirmChat={(snapshotId) => { void confirmKnowledge(snapshotId).then(() => flash('已保存到知识库')).catch((reason) => flash(reason instanceof Error ? reason.message : '暂时无法保存')) }} />}
-    {view === 'settings' && <SettingsView frequency={frequency} onFrequency={setFrequency} rssSources={rssSources} wechat={wechat} wechatLoading={wechatLoading} wechatError={wechatError} onRssUpdate={updateSource} onRssRun={runSource} />}
+    {view === 'settings' && <SettingsView frequency={frequency} onFrequency={setFrequency} rssSources={rssSources} wechat={wechat} wechatLoading={wechatLoading} wechatError={wechatError} onRssUpdate={updateSource} onRssRun={runSource}
+      githubStatus={githubStatus}
+      githubStatusLoading={githubStatusLoading}
+      githubStatusError={githubStatusError}
+      onGithubConnect={() => { void connectGithub() }}
+      onGithubDisconnect={() => { void disconnectGithub() }}
+      loadGithubDetails={() => githubApi.status(true)}
+    />}
   </main>
   <button className="quick-capture-trigger" aria-label="快速接入" onClick={() => setIntakeOpen(true)}><Plus size={18} /><span>快速接入</span><kbd>⌘ K</kbd></button>
   {intakeOpen && <IntakeDrawer onClose={() => { setIntakeOpen(false); void loadRss() }} onSubmit={intakeApi.submit} onUpload={intakeApi.upload} />}

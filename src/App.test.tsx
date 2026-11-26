@@ -5,7 +5,7 @@ import App from './App'
 
 const topic = { id: 'topic-1', title: '信息变化检测', summary: '稳定正文与内容哈希用于识别真正变化。', primaryCategory: '信息管理', sourceCount: 1 }
 
-function server(items: unknown[] = [], initialTopics: unknown[] = [], chatTasks: unknown[] = [], wechatInsights: unknown[] = [], wechatRun: unknown = null, wechatSources: unknown[] = []) {
+function server(items: unknown[] = [], initialTopics: unknown[] = [], chatTasks: unknown[] = [], wechatInsights: unknown[] = [], wechatRun: unknown = null, wechatSources: unknown[] = [], githubInsights: unknown[] = [], githubDetail: unknown = null) {
   let topics = [...initialTopics]
   const request = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input)
@@ -18,6 +18,17 @@ function server(items: unknown[] = [], initialTopics: unknown[] = [], chatTasks:
     if (url === '/api/chatgpt/tasks') return Response.json({ tasks: chatTasks })
     if (url === '/api/wechat/overview') return Response.json({ status: 'awaiting_real_sync_verification', lastRun: wechatRun, analysis: null, insights: wechatInsights })
     if (url === '/api/wechat/insights/i1') return Response.json({ id: 'i1', kind: 'action', title: '提交材料', detail: '整理后的要点', group: '测试授权群', sources: wechatSources })
+    if (url === '/api/github/overview') return Response.json({ insights: githubInsights })
+    if (url === '/api/github/status' || url.startsWith('/api/github/status?')) {
+      return Response.json({ status: 'connected', repositoryCount: 1, managementUrl: 'https://github.com/settings/installations' })
+    }
+    if (url === '/api/github/insights/g1') {
+      return githubDetail
+        ? Response.json(githubDetail)
+        : Response.json({ error: { code: 'INSIGHT_NOT_FOUND' } }, { status: 404 })
+    }
+    if (url === '/api/github/connect') return Response.json({ authorizeUrl: 'https://github.com/apps/zhiliao-github-relay-dev/installations/new?state=x' })
+    if (url === '/api/github/disconnect') return Response.json({ disconnected: true })
     if (url === '/api/knowledge/topics/topic-1') return Response.json({ ...topic, sources: [] })
     if (url === '/api/knowledge/confirm') { topics = [topic]; return Response.json({ ...topic, sources: [] }, { status: 201 }) }
     return Response.json({ error: { code: 'NOT_FOUND', message: '不存在' } }, { status: 404 })
@@ -178,5 +189,51 @@ describe('知了真实数据界面', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(7000) })
     expect(screen.getAllByText('自动出现的微信洞察')).toHaveLength(1)
     vi.useRealTimers()
+  })
+
+  it('shows GitHub insights, ordered sources, and simplified connection settings', async () => {
+    const insight = {
+      id: 'g1', kind: 'action', title: '处理构建失败', detail: 'Issue 已指派给你',
+      repository: 'octocat/test-repo', objectType: 'issue', objectId: '1001', number: 7,
+      objectTitle: 'Fix the build', state: 'unread', sourceCount: 2, createdAt: '2026-11-25T10:00:00.000Z',
+    }
+    const sources = [
+      {
+        eventId: 'e1', eventType: 'issues', action: 'opened', actor: 'alice',
+        occurredAt: '2026-11-25T09:00:00.000Z', body: '原始问题',
+        sourceUrl: 'https://github.com/octocat/test-repo/issues/7', title: 'Fix the build',
+        number: 7, objectType: 'issue',
+      },
+      {
+        eventId: 'e2', eventType: 'issues', action: 'assigned', actor: 'alice',
+        occurredAt: '2026-11-25T09:59:00.000Z', body: '构建失败，已指派给你',
+        sourceUrl: 'https://github.com/octocat/test-repo/issues/7', title: 'Fix the build',
+        number: 7, objectType: 'issue',
+      },
+    ]
+    const request = server([], [], [], [], null, [], [insight], { ...insight, sources })
+    const user = userEvent.setup()
+    render(<App />)
+
+    expect(await screen.findByText('处理构建失败')).toBeVisible()
+    const card = screen.getByTestId('github-insight')
+    expect(within(card).getByText('octocat/test-repo · #7')).toBeVisible()
+    expect(within(card).getByText('Fix the build')).toBeVisible()
+
+    await user.click(within(card).getByRole('button', { name: '查看来源 · 2 条' }))
+    const drawer = screen.getByRole('dialog', { name: '来源' })
+    const text = drawer.textContent ?? ''
+    expect(text.indexOf('原始问题')).toBeGreaterThan(-1)
+    expect(text.indexOf('原始问题')).toBeLessThan(text.indexOf('构建失败，已指派给你'))
+    expect(within(drawer).getAllByRole('button', { name: /打开 GitHub/ })).toHaveLength(2)
+    expect(request.mock.calls.some(([input]) => String(input) === '/api/github/insights/g1')).toBe(true)
+
+    await user.click(screen.getByRole('button', { name: '关闭' }))
+    await user.click(screen.getByRole('button', { name: '设置' }))
+    expect(await screen.findByText('GitHub 已连接')).toBeVisible()
+    expect(screen.getByText('已授权仓库 1')).toBeVisible()
+    expect(screen.getByRole('link', { name: '管理授权仓库' })).toBeVisible()
+    expect(screen.getByRole('button', { name: '断开连接' })).toBeVisible()
+    expect(screen.queryByText('最近 Webhook')).not.toBeInTheDocument()
   })
 })
