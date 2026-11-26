@@ -20,7 +20,7 @@ const installationId = '123'
 const repositoryId = '456'
 const startedAt = new Date('2026-11-25T10:00:00.000Z')
 
-describeDatabase('GitHub relay end-to-end lifecycle', () => {
+describeDatabase('GitHub relay end-to-end lifecycle', { timeout: 30_000 }, () => {
   const schema = `relay_flow_${randomUUID().replace(/-/g, '')}`
   let admin: Pool
   let pool: Pool

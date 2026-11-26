@@ -50,8 +50,9 @@ export async function migrateGithubRelay(target: Pool | PoolClient) {
 }
 
 async function main() {
-  const databaseUrl = process.env.GITHUB_RELAY_DATABASE_URL
-  if (!databaseUrl) throw new Error('GITHUB_RELAY_DATABASE_URL is required')
+  const databaseUrl = process.env.GITHUB_RELAY_DATABASE_URL_UNPOOLED
+    ?? process.env.GITHUB_RELAY_DATABASE_URL
+  if (!databaseUrl) throw new Error('GITHUB_RELAY_DATABASE_URL_UNPOOLED or GITHUB_RELAY_DATABASE_URL is required')
   const pool = new Pool({ connectionString: databaseUrl })
   try {
     await migrateGithubRelay(pool)

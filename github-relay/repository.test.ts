@@ -156,7 +156,7 @@ describe('GithubRelayRepository unit behavior', () => {
   })
 })
 
-describeDatabase('GithubRelayRepository with PostgreSQL', () => {
+describeDatabase('GithubRelayRepository with PostgreSQL', { timeout: 30_000 }, () => {
   let pool: Pool
   let repository: GithubRelayRepository
   const workspaceId = `relay-${randomUUID()}`
