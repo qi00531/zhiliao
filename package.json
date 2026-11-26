@@ -10,6 +10,8 @@
     "server:dev": "node --env-file=.env --import tsx --watch server/index.ts",
     "server:start": "node --env-file=.env --import tsx server/index.ts",
     "db:migrate": "tsx server/db/migrate.ts",
+    "github-relay:migrate": "node --env-file=.env --import tsx scripts/github-relay-migrate.ts",
+    "github-relay:test": "vitest run github-relay",
     "chatgpt:import-classic": "tsx scripts/import-chatgpt-classic.ts",
     "chatgpt:retry-points": "node --env-file=.env --import tsx scripts/retry-chatgpt-points.ts",
     "wechat:once": "node --env-file=.env --import tsx server/wechat/cli.ts",
