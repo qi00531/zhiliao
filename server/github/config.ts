@@ -6,6 +6,7 @@ const MAX_INTERVAL_MS = 300_000
 export interface GithubRelayConfig {
   relayUrl: string
   clientToken: string
+  currentGithubLogin: string | null
   pollIntervalMs: number
   timeoutMs: number
 }
@@ -54,10 +55,15 @@ export function readGithubRelayConfig(
   if (url.username || url.password) {
     throw new Error('GITHUB_RELAY_URL must not contain credentials')
   }
+  const currentGithubLogin = env.GITHUB_CURRENT_LOGIN?.trim() || null
+  if (currentGithubLogin && !/^[A-Za-z0-9-]{1,100}$/.test(currentGithubLogin)) {
+    throw new Error('GITHUB_CURRENT_LOGIN must be a GitHub login')
+  }
 
   return {
     relayUrl: url.toString().replace(/\/$/, ''),
     clientToken: tokenValue,
+    currentGithubLogin,
     pollIntervalMs: readBoundedMilliseconds(env, 'GITHUB_RELAY_POLL_INTERVAL_MS', DEFAULT_POLL_INTERVAL_MS),
     timeoutMs: readBoundedMilliseconds(env, 'GITHUB_RELAY_TIMEOUT_MS', DEFAULT_TIMEOUT_MS),
   }

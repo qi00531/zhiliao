@@ -26,6 +26,9 @@ import { PostgresWechatStore } from './wechat/store'
 import { WechatContextRepository } from './wechat/context-repository'
 import { createWechatContextAnalyzer } from './wechat/context-analyzer'
 import { createWechatContextWorker } from './wechat/context-worker'
+import { GithubRelayClient } from './github/relay-client'
+import { GithubRepository } from './github/repository'
+import { createGithubIngestWorker } from './github/ingest-worker'
 
 const config = readConfig(process.env)
 const pool = createPool(config.databaseUrl)
@@ -55,6 +58,16 @@ const wechatContextWorker = createWechatContextWorker({
   analyzer: config.ai ? createWechatContextAnalyzer(config.ai) : null,
   intervalMs: 5_000,
 })
+const githubIngestWorker = config.githubRelay ? createGithubIngestWorker({
+  relay: new GithubRelayClient({
+    relayUrl: config.githubRelay.relayUrl,
+    clientToken: config.githubRelay.clientToken,
+    timeoutMs: config.githubRelay.timeoutMs,
+  }),
+  repository: new GithubRepository(pool),
+  currentGithubLogin: config.githubRelay.currentGithubLogin,
+  intervalMs: config.githubRelay.pollIntervalMs,
+}) : undefined
 const app = buildApp({
   repository,
   service,
@@ -80,6 +93,7 @@ const app = buildApp({
   chatgptTasks: new ChatgptTasksRepository(pool),
   wechat: { store: wechatStore, insights: wechatContextRepository },
   wechatContextWorker,
+  githubIngestWorker,
 })
 
 app.addHook('onClose', async () => { await pool.end() })

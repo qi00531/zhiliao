@@ -32,9 +32,17 @@ describe('readGithubRelayConfig', () => {
     expect(readGithubRelayConfig(valid, 'test')).toEqual({
       relayUrl: 'https://relay.example.com',
       clientToken: token,
+      currentGithubLogin: null,
       pollIntervalMs: 15_000,
       timeoutMs: 15_000,
     })
+  })
+
+  it('reads the current GitHub login when configured', () => {
+    expect(readGithubRelayConfig({ ...valid, GITHUB_CURRENT_LOGIN: 'qi00531' }, 'test')?.currentGithubLogin)
+      .toBe('qi00531')
+    expect(() => readGithubRelayConfig({ ...valid, GITHUB_CURRENT_LOGIN: 'bad login' }, 'test'))
+      .toThrow('GITHUB_CURRENT_LOGIN')
   })
 
   it('allows loopback HTTP only in test and development', () => {

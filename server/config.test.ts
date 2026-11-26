@@ -47,9 +47,11 @@ describe('readConfig', () => {
       DATABASE_URL: 'postgres://local/test',
       GITHUB_RELAY_URL: 'https://relay.example.com',
       GITHUB_RELAY_CLIENT_TOKEN: 'c'.repeat(32),
+      GITHUB_CURRENT_LOGIN: 'qi00531',
     }).githubRelay).toEqual({
       relayUrl: 'https://relay.example.com',
       clientToken: 'c'.repeat(32),
+      currentGithubLogin: 'qi00531',
       pollIntervalMs: 15_000,
       timeoutMs: 15_000,
     })
