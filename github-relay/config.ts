@@ -6,6 +6,7 @@ const envSchema = z.object({
   GITHUB_APP_CLIENT_ID: z.string().min(1),
   GITHUB_APP_CLIENT_SECRET: z.string().min(1),
   GITHUB_APP_PRIVATE_KEY: z.string().min(1),
+  GITHUB_APP_SLUG: z.string().regex(/^[A-Za-z0-9-]+$/, 'GITHUB_APP_SLUG must be a GitHub App slug'),
   GITHUB_WEBHOOK_SECRET: z.string().min(32),
   GITHUB_PAYLOAD_KEY: z.string().min(1),
   GITHUB_RELAY_CLIENT_TOKEN: z.string().min(32),
@@ -18,6 +19,7 @@ export interface GithubRelayConfig {
   clientId: string
   clientSecret: string
   privateKey: string
+  appSlug: string
   webhookSecret: string
   payloadKey: Uint8Array
   clientToken: string
@@ -62,6 +64,7 @@ export function readGithubRelayConfig(env: NodeJS.ProcessEnv): GithubRelayConfig
     clientId: value.GITHUB_APP_CLIENT_ID,
     clientSecret: value.GITHUB_APP_CLIENT_SECRET,
     privateKey: value.GITHUB_APP_PRIVATE_KEY.replace(/\\n/g, '\n'),
+    appSlug: value.GITHUB_APP_SLUG,
     webhookSecret: value.GITHUB_WEBHOOK_SECRET,
     payloadKey: decodePayloadKey(value.GITHUB_PAYLOAD_KEY),
     clientToken: value.GITHUB_RELAY_CLIENT_TOKEN,

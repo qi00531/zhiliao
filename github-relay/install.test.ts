@@ -6,7 +6,6 @@ import { GithubInstallService, type InstallRepository } from './install'
 import type { InstallationInput, RepositoryInput } from './repository'
 
 const now = new Date('2026-11-25T10:00:00.000Z')
-const publicUrl = 'https://connector.example.com'
 
 function fakeRepository() {
   const sessions = new Map<string, { workspaceId: string; expiresAt: Date; used: boolean }>()
@@ -59,8 +58,7 @@ function build(api: GithubApi, repository: InstallRepository, clock = () => now)
   return new GithubInstallService({
     repository,
     api,
-    clientId: 'Iv1.test',
-    publicUrl,
+    appSlug: 'zhiliao-github-relay-dev',
     clock,
   })
 }
@@ -76,9 +74,9 @@ describe('GithubInstallService', () => {
 
     const { authorizeUrl } = await service.start('default')
     const url = new URL(authorizeUrl)
-    expect(url.origin + url.pathname).toBe('https://github.com/login/oauth/authorize')
-    expect(url.searchParams.get('client_id')).toBe('Iv1.test')
-    expect(url.searchParams.get('redirect_uri')).toBe(`${publicUrl}/api/github/v1/install/callback`)
+    expect(url.origin + url.pathname).toBe('https://github.com/apps/zhiliao-github-relay-dev/installations/new')
+    expect(url.searchParams.get('state')).toBeTruthy()
+    expect(url.searchParams.get('client_id')).toBeNull()
 
     const state = stateFrom(authorizeUrl)
     expect(state.length).toBeGreaterThanOrEqual(32)

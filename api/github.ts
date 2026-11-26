@@ -33,8 +33,7 @@ async function buildAdapter(): Promise<Adapter> {
   const install = new GithubInstallService({
     repository,
     api,
-    clientId: config.clientId,
-    publicUrl: config.publicUrl,
+    appSlug: config.appSlug,
   })
   const core = createGithubRelayCore({
     repository,

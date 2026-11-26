@@ -18,8 +18,7 @@ export interface InstallRepository {
 export interface GithubInstallServiceOptions {
   repository: InstallRepository
   api: GithubApi
-  clientId: string
-  publicUrl: string
+  appSlug: string
   clock?: () => Date
 }
 
@@ -44,15 +43,13 @@ function hashState(state: string): string {
 export class GithubInstallService {
   private readonly repository: InstallRepository
   private readonly api: GithubApi
-  private readonly clientId: string
-  private readonly publicUrl: string
+  private readonly appSlug: string
   private readonly clock: () => Date
 
   constructor(options: GithubInstallServiceOptions) {
     this.repository = options.repository
     this.api = options.api
-    this.clientId = options.clientId
-    this.publicUrl = options.publicUrl.replace(/\/$/, '')
+    this.appSlug = options.appSlug
     this.clock = options.clock ?? (() => new Date())
   }
 
@@ -63,10 +60,8 @@ export class GithubInstallService {
       hashState(state),
       new Date(this.clock().getTime() + STATE_TTL_MS),
     )
-    const url = new URL('https://github.com/login/oauth/authorize')
-    url.searchParams.set('client_id', this.clientId)
+    const url = new URL(`https://github.com/apps/${encodeURIComponent(this.appSlug)}/installations/new`)
     url.searchParams.set('state', state)
-    url.searchParams.set('redirect_uri', `${this.publicUrl}/api/github/v1/install/callback`)
     return { authorizeUrl: url.toString() }
   }
 
