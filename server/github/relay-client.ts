@@ -182,4 +182,9 @@ export class GithubRelayClient {
     })
     this.parse(releaseResponseSchema, body)
   }
+
+  async disconnect(): Promise<void> {
+    const body = await this.requestJson('/v1/disconnect', { method: 'POST' })
+    this.parse(z.object({ disconnected: z.literal(true) }), body)
+  }
 }

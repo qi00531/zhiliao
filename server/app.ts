@@ -17,6 +17,7 @@ import { registerChatgptTaskRoutes } from './routes/chatgpt-tasks'
 import type { ChatgptTasksRepository } from './chatgpt/tasks-repository'
 import { registerWechatRoutes } from './routes/wechat'
 import type { WechatInsightStore, WechatRunStore } from './routes/wechat'
+import { registerGithubRoutes, type GithubRouteDependencies } from './routes/github'
 
 interface Lifecycle { start(): void; stop(): void }
 interface AppDependencies extends RssRouteDependencies {
@@ -38,6 +39,7 @@ interface AppDependencies extends RssRouteDependencies {
   goals?: GoalService
   chatgptTasks?: Pick<ChatgptTasksRepository, 'listRecent' | 'updateStatus'>
   wechat?: { store: WechatRunStore; insights: WechatInsightStore }
+  github?: GithubRouteDependencies
   startWorker?: boolean
 }
 
@@ -53,6 +55,7 @@ export function buildApp(deps: AppDependencies) {
   if (deps.goals) void registerGoalRoutes(app, deps.goals)
   if (deps.chatgptTasks) registerChatgptTaskRoutes(app, deps.chatgptTasks)
   if (deps.wechat) registerWechatRoutes(app, deps.wechat.store, deps.wechat.insights)
+  if (deps.github) registerGithubRoutes(app, deps.github)
 
   const scheduler = deps.repository.claimDueSources ? createRssScheduler({
     repository: { claimDueSources: deps.repository.claimDueSources.bind(deps.repository) },

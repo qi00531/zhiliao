@@ -118,6 +118,15 @@ describe('GithubRelayClient', () => {
     })
   })
 
+  it('disconnects the relay client', async () => {
+    const { request, calls } = recorder(() => json({ disconnected: true }))
+
+    await client(request).disconnect()
+
+    expect(calls[0].url).toBe(`${relayUrl}/v1/disconnect`)
+    expect(calls[0].init?.method).toBe('POST')
+  })
+
   it('maps 401 to a non-retryable auth failure without leaking secrets', async () => {
     const { request } = recorder(() => json({ error: { code: 'GITHUB_RELAY_AUTH_FAILED' }, echo: token }, 401))
     const error = await capture(client(request).status())

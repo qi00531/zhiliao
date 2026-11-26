@@ -61,13 +61,14 @@ const wechatContextWorker = createWechatContextWorker({
   intervalMs: 5_000,
 })
 const githubRelayConfig = config.githubRelay
+const githubRelayClient = githubRelayConfig ? new GithubRelayClient({
+  relayUrl: githubRelayConfig.relayUrl,
+  clientToken: githubRelayConfig.clientToken,
+  timeoutMs: githubRelayConfig.timeoutMs,
+}) : null
 const githubRepository = githubRelayConfig ? new GithubRepository(pool) : null
-const githubIngestWorker = githubRelayConfig && githubRepository ? createGithubIngestWorker({
-  relay: new GithubRelayClient({
-    relayUrl: githubRelayConfig.relayUrl,
-    clientToken: githubRelayConfig.clientToken,
-    timeoutMs: githubRelayConfig.timeoutMs,
-  }),
+const githubIngestWorker = githubRelayConfig && githubRelayClient && githubRepository ? createGithubIngestWorker({
+  relay: githubRelayClient,
   repository: githubRepository,
   currentGithubLogin: githubRelayConfig.currentGithubLogin,
   intervalMs: githubRelayConfig.pollIntervalMs,
@@ -104,6 +105,11 @@ const app = buildApp({
   wechatContextWorker,
   githubIngestWorker,
   githubContextWorker,
+  github: {
+    relay: githubRelayClient,
+    repository: githubRepository,
+    githubHost: 'github.com',
+  },
 })
 
 app.addHook('onClose', async () => { await pool.end() })
