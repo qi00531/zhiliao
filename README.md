@@ -33,6 +33,8 @@ npm run dev:setup
 
 浏览器打开 `http://127.0.0.1:5173`。服务端默认只监听 `127.0.0.1:8787`，Vite 将 `/api` 代理到服务端。
 
+如果本机访问 Vercel 或模型服务需要 HTTP(S) 代理，Node 22+ 需显式启用环境代理，例如 `NODE_USE_ENV_PROXY=1 npm run server:start`（或 `server:dev`）；否则 Node `fetch` 不会自动读取 `HTTPS_PROXY`。
+
 也可以使用 `npm run dev:all` 同时启动两个进程。
 
 > 当前阶段没有应用级登录。只能在本机使用，或部署在具有可信身份验证的访问层之后；不要直接暴露到公网。
@@ -73,6 +75,15 @@ PostgreSQL 数据保存在 Docker 卷 `zhiliao-postgres`（Compose 会添加项�
 docker compose volumes
 ```
 
+## GitHub 信息链路
+
+- 本地服务通过 `GITHUB_RELAY_URL` 与 `GITHUB_RELAY_CLIENT_TOKEN` 主动领取 Relay 任务；`GITHUB_CURRENT_LOGIN` 用于判断指派、Review、作者与参与关系。
+- 只保存标准化后的必要字段与不可变信息快照，不保存 Relay 的原始加密载荷；一个 Delivery 只入库一次。
+- 同一仓库对象在最后一个事件后静默 5 分钟关闭批次；首次领取冻结最近 30 分钟、最多 50 条上下文。
+- 模型只生成 `action` 或 `notice`，每张卡片必须引用当前批次的真实 GitHub 事件；无来源、伪造来源或凭空日期/责任人的结果不会入库。
+- 设置页“GitHub”默认只显示连接状态、授权仓库数、管理授权仓库和断开连接；最近 Webhook、任务状态和错误码只在异常时折叠在“连接详情”。
+- Relay 生产地址为 `https://zhiliao-github-relay.vercel.app`，托管数据库为 Neon；普通 Push、公共仓库发现、自动评论/修改 Issue/合并 PR 不在本轮范围。
+
 ## 验证
 
 ```bash
@@ -80,16 +91,17 @@ npm run lint
 npm test
 npm run build
 TEST_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/zhiliao_test npm test -- server/rss/rss-flow.test.ts
+TEST_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/zhiliao_test npm test -- server/github
 ```
 
-数据库集成测试使用专用 `zhiliao_test` 数据库和独立 workspace，只删除测试自己创建的数据。
+数据库集成测试使用专用 `zhiliao_test` 数据库和独立 workspace，只删除测试自己创建的数据。GitHub 本地流程测试还会使用独立 workspace 清理 `github_*` 与关联的 `information_*` 行。
 
 ## 当前页面
 
-- “现在”：展示真实 RSS 更新、已导入 ChatGPT 对话中的近期行动候选，以及授权群微信中聚合出的“行动/需要知道”卡片；点击卡片可查看实际收到的原始消息。
+- “现在”：展示真实 RSS 更新、已导入 ChatGPT 对话中的近期行动候选、授权群微信中聚合出的“行动/需要知道”卡片，以及 GitHub Issue/PR/Release/CI 聚合结果；点击卡片可查看实际收到的原始消息或 GitHub 事件。
 - “保存相关知识”：只在真实分析完成且判断为可复用时出现；点击后才持久化。
 - “知识库”：从 PostgreSQL 读取确认过的主题，展示摘要、要点、来源及手动建立的主题关联。
-- “设置”：集中管理 RSS 抓取频率、暂停和重试；微信显示“本地同步待验证”及最近运行状态。
+- “设置”：集中管理 RSS 抓取频率、暂停和重试；微信显示“本地同步待验证”及最近运行状态；GitHub 显示连接状态、授权仓库数、管理授权仓库和断开连接，异常时才展开“连接详情”。
 - “接入信息”：顶部入口、右下角或 `Ctrl/Command + K` 接入文字、链接和文件。
 
 海报行动、模拟消息、模拟知识和模拟问答已移除。页面不会用本地假数据代替尚未完成的后端能力。

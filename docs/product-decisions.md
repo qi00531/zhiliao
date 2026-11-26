@@ -346,3 +346,27 @@ git diff --check
 
 - 自动化覆盖 Relay 配置、迁移、加密、投递去重、租约、确认、过期、安装绑定、HTTP 核心与 Vercel/Fastify 同一契约。
 - Vercel 实际部署、GitHub App 注册与真实测试仓库 Webhook 需要外部资源，未完成前不得声称端到端链路通过；具体步骤见 `docs/github-relay-deployment.md`。
+
+## 2026-11-26 GitHub 本地消费与聚合
+
+### 已实现
+
+- 本地 Relay 客户端只在 `GITHUB_RELAY_URL` 与 `GITHUB_RELAY_CLIENT_TOKEN` 同时存在时启用，默认 15 秒轮询；令牌不进入错误消息或日志。
+- 事件按 Issue、PR、Release、Workflow Run 使用独立 Zod schema 严格标准化；未知 action、缺失稳定 ID、非 HTTPS 或非 GitHub host URL、超长字段一律拒绝。
+- 标准化事件保存到不可变信息快照与 `github_events`；同一 Delivery 只入库一次，重复投递仍安全确认。
+- 同一对象按 5 分钟静默窗口分批；首次领取冻结最近 30 分钟、最多 50 条上下文；批次状态支持 `not_configured`、重试与 stale claim 恢复。
+- 模型输出只保留 `action`/`notice`；每项必须引用输入中存在的当前批次事件。伪造事件、仅 context 来源、输入中不存在的日期/责任人/截止时间会被拒绝。
+- 本地 Worker 严格执行“领取 → 本地事务提交 → 确认”；本地失败只 release。首页、来源抽屉和设置页复用现有知了视觉与交互。
+- 设置页 GitHub 默认只显示连接状态、授权仓库数、管理授权仓库和断开连接；Webhook 时间、最近任务和错误码仅在异常时折叠在“连接详情”。
+
+### 已验证
+
+- Relay 自动化：Neon 上 9 个测试文件、84 项通过；Vercel 生产地址为 `https://zhiliao-github-relay.vercel.app`，函数区域 `sin1`。
+- 真实 GitHub App：安装到 `qi00531/zhihu`，权限为五项只读；真实 Issue/评论/workflow_run/Release 均 202 入库、可领取、确认后清密密文；真实重投不产生第二任务。
+- 本地自动化：严格标准化、事务入库、批次、来源约束、Web 卡片与设置页、完整本地流程测试均通过。
+
+### 未验证或不在范围
+
+- 真实 PR 事件与 Review 请求/Review：GitHub 不允许自审，当前无第二账号；保留自动化覆盖，真实环境标记未验证。
+- 撤销授权后的停止读取、真实 7 天离线恢复：自动化覆盖相关状态与过期逻辑，未做真实等待验收。
+- 普通 Push 信息流、公共热门仓库推荐、自动评论/改 Issue/合并 PR、GitHub 写权限、桌面端打包、Vercel 全站迁移仍未实现。
