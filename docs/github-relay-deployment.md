@@ -96,7 +96,7 @@ vercel link
 vercel --prod
 ```
 
-`vercel.json` 只设置函数最大执行时间，没有 cron、queue、KV 或 Blob 配置。`api/github/[...path].ts` 只是薄入口：构造同一套平台无关 core，再交给 Web `Request`/`Response` 适配器。
+`vercel.json` 只设置函数最大执行时间、`sin1` 区域和 `/api/github/:path*` → `/api/github` 的 rewrite，没有 cron、queue、KV 或 Blob 配置。`api/github.ts` 导出 Vercel 的 Web `fetch` 签名，只是薄入口：构造同一套平台无关 core，再交给 Web `Request`/`Response` 适配器。rewrite 注入的 `path` 查询参数由适配器还原为原业务路径，因此 GitHub 仍使用 `/api/github/v1/...`。
 
 确认 `/api/github/v1/webhook` 未签名请求返回 401，且响应中不包含任何凭证。
 

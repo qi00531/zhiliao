@@ -1,11 +1,11 @@
 import { Pool } from 'pg'
-import { createVercelAdapter } from '../../github-relay/adapters/vercel'
-import { readGithubRelayConfig } from '../../github-relay/config'
-import { createGithubRelayCore } from '../../github-relay/core'
-import { hashClientToken } from '../../github-relay/crypto'
-import { GithubApi } from '../../github-relay/github-api'
-import { GithubInstallService } from '../../github-relay/install'
-import { GithubRelayRepository } from '../../github-relay/repository'
+import { createVercelAdapter } from '../github-relay/adapters/vercel.js'
+import { readGithubRelayConfig } from '../github-relay/config.js'
+import { createGithubRelayCore } from '../github-relay/core.js'
+import { hashClientToken } from '../github-relay/crypto.js'
+import { GithubApi } from '../github-relay/github-api.js'
+import { GithubInstallService } from '../github-relay/install.js'
+import { GithubRelayRepository } from '../github-relay/repository.js'
 
 const workspaceId = process.env.GITHUB_RELAY_WORKSPACE_ID?.trim() || 'default'
 
@@ -14,7 +14,11 @@ let adapterPromise: Promise<Adapter> | null = null
 
 async function buildAdapter(): Promise<Adapter> {
   const config = readGithubRelayConfig(process.env)
-  const pool = new Pool({ connectionString: config.databaseUrl, max: 5 })
+  const pool = new Pool({
+    connectionString: config.databaseUrl,
+    max: 5,
+    connectionTimeoutMillis: 5_000,
+  })
   const repository = new GithubRelayRepository(pool)
   const clientTokenHash = hashClientToken(config.clientToken)
   await repository.registerClient(workspaceId, clientTokenHash)
@@ -40,7 +44,7 @@ async function buildAdapter(): Promise<Adapter> {
     payloadKey: config.payloadKey,
     clientTokenHash,
   })
-  return createVercelAdapter(core)
+  return createVercelAdapter(core, { pathQueryParam: 'path' })
 }
 
 function getAdapter(): Promise<Adapter> {
@@ -53,6 +57,6 @@ function getAdapter(): Promise<Adapter> {
   return adapterPromise
 }
 
-export default async function handler(request: Request): Promise<Response> {
+export async function fetch(request: Request): Promise<Response> {
   return (await getAdapter())(request)
 }

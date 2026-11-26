@@ -1,5 +1,5 @@
 import { createSign } from 'node:crypto'
-import type { RepositoryInput } from './repository'
+import type { RepositoryInput } from './repository.js'
 
 export type FetchLike = (url: string, init?: RequestInit) => Promise<Response>
 

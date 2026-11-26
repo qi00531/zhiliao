@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { z } from 'zod'
-import type { GithubApi } from './github-api'
-import type { InstallationInput, RepositoryInput } from './repository'
+import type { GithubApi } from './github-api.js'
+import type { InstallationInput, RepositoryInput } from './repository.js'
 
 export interface InstallRepository {
   createInstallSession(workspaceId: string, stateHash: string, expiresAt: Date): Promise<void>

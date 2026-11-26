@@ -1,8 +1,15 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
-    "api/github/[...path].ts": {
+    "api/github.ts": {
       "maxDuration": 30
     }
-  }
+  },
+  "regions": ["sin1"],
+  "rewrites": [
+    {
+      "source": "/api/github/:path*",
+      "destination": "/api/github"
+    }
+  ]
 }

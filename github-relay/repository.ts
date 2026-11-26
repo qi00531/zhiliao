@@ -1,4 +1,4 @@
-import type { SupportedGithubEvent } from './types'
+import type { SupportedGithubEvent } from './types.js'
 
 export interface QueryResultLike<T = unknown> {
   rows: T[]

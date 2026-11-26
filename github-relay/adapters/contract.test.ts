@@ -143,4 +143,50 @@ describe('Vercel request translation', () => {
     expect(relay.headers['x-custom']).toBe('Value')
     expect(relay.query.get('details')).toBe('1')
   })
+
+  it('accepts the relative URLs and plain header objects supplied by the Vercel Node runtime', async () => {
+    const fakeRequest = {
+      url: '/api/github?path=v1%2Fwebhook&code=a%2Bb',
+      method: 'POST',
+      headers: { 'X-Test': 'value', 'x-multi': ['one', 'two'] },
+      arrayBuffer: async () => new ArrayBuffer(0),
+    } as unknown as Request
+
+    const relay = await toRelayRequest(fakeRequest, '/api/github', 'path')
+
+    expect(relay.path).toBe('/v1/webhook')
+    expect(relay.headers['x-test']).toBe('value')
+    expect(relay.headers['x-multi']).toBe('one, two')
+    expect(relay.query.get('code')).toBe('a+b')
+  })
+
+  it('reads raw bytes from the Node-style async iterable body used by Vercel', async () => {
+    const fakeRequest = {
+      url: '/api/github?path=v1%2Fwebhook',
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: (async function* () {
+        yield Buffer.from('{"text":"')
+        yield Buffer.from('中文"}')
+      })(),
+    } as unknown as Request
+
+    const relay = await toRelayRequest(fakeRequest, '/api/github', 'path')
+
+    expect(Buffer.from(relay.rawBody).toString('utf8')).toBe('{"text":"中文"}')
+  })
+
+  it('restores the relay path from a rewrite query parameter', async () => {
+    const core = recordingCore()
+    const adapter = createVercelAdapter(core, { pathQueryParam: 'path' })
+    const request = new Request('https://relay.test/api/github?path=v1%2Finstall%2Fcallback&code=a%2Bb', {
+      method: 'GET',
+    })
+
+    await adapter(request)
+
+    expect(core.requests[0].path).toBe('/v1/install/callback')
+    expect(core.requests[0].query.get('code')).toBe('a+b')
+    expect(core.requests[0].query.get('path')).toBeNull()
+  })
 })

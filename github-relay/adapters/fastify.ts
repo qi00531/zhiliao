@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify'
-import type { RelayHandler, RelayRequest } from '../types'
+import type { RelayHandler, RelayRequest } from '../types.js'
 
 const MAX_REQUEST_BYTES = 10 * 1024 * 1024
 const DEFAULT_PREFIX = '/api/github'

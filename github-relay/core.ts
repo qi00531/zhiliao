@@ -1,12 +1,12 @@
 import { timingSafeEqual } from 'node:crypto'
-import { decryptPayload, encryptPayload, hashClientToken, verifyGithubSignature } from './crypto'
+import { decryptPayload, encryptPayload, hashClientToken, verifyGithubSignature } from './crypto.js'
 import type {
   ConnectionStatus,
   DeliveryMetadata,
   EncryptedDeliveryInput,
   EncryptedLeasedTask,
-} from './repository'
-import type { RelayRequest, RelayResponse, SupportedGithubEvent } from './types'
+} from './repository.js'
+import type { RelayRequest, RelayResponse, SupportedGithubEvent } from './types.js'
 
 export interface CoreRepository {
   isAuthorized(workspaceId: string, installationId: string, repositoryId: string | null): Promise<boolean>
@@ -90,7 +90,7 @@ function header(request: RelayRequest, name: string): string | undefined {
   if (direct !== undefined) return direct
   const wanted = name.toLowerCase()
   for (const [key, value] of Object.entries(request.headers)) {
-    if (key.toLowerCase() === wanted) return value
+    if (key.toLowerCase() === wanted && typeof value === 'string') return value
   }
   return undefined
 }
