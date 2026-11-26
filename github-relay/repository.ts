@@ -225,8 +225,18 @@ export class GithubRelayRepository {
     })
   }
 
-  async isAuthorized(workspaceId: string, installationId: string, repositoryId: string | null): Promise<boolean> {
-    const result = await this.db.query(
+  async findWorkspaceByInstallation(installationId: string): Promise<string | null> {
+    const result = await this.db.query<{ workspace_id: string }>(
+      `select workspace_id from github_installations
+       where installation_id = $1 and removed_at is null
+       order by created_at asc
+       limit 1`,
+      [installationId],
+    )
+    return result.rows[0]?.workspace_id ?? null
+  }
+
+  async isAuthorized(workspaceId: string, installationId: string, repositoryId: string | null): Promise<boolean> {    const result = await this.db.query(
       `select 1 from github_installations i
        where i.workspace_id = $1
          and i.installation_id = $2

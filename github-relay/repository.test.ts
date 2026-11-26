@@ -208,6 +208,11 @@ describeDatabase('GithubRelayRepository with PostgreSQL', () => {
     expect(await repository.isAuthorized(workspaceId, 'unknown', null)).toBe(false)
   })
 
+  it('finds the bound workspace for an installation', async () => {
+    expect(await repository.findWorkspaceByInstallation(installationId)).toBe(workspaceId)
+    expect(await repository.findWorkspaceByInstallation('missing-installation')).toBeNull()
+  })
+
   it('accepts a delivery once, leases it, and clears ciphertext after acknowledgement', async () => {
     const input = databaseDelivery()
     expect(await repository.acceptDelivery(input)).toEqual({ accepted: true })
