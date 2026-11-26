@@ -587,6 +587,18 @@ export class GithubRepository {
     })
   }
 
+  async markNotConfigured(batchId: string): Promise<void> {
+    await this.pool.query(
+      `update github_context_batches set
+         status = 'not_configured',
+         claimed_at = null,
+         last_error_code = 'AI_NOT_CONFIGURED',
+         updated_at = now()
+       where workspace_id = $1 and id = $2`,
+      [this.workspaceId, batchId],
+    )
+  }
+
   async markBatchFailure(batchId: string, code: string, retryable: boolean): Promise<void> {
     await this.pool.query(
       `update github_context_batches set

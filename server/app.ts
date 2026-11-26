@@ -32,6 +32,7 @@ interface AppDependencies extends RssRouteDependencies {
   analysisWorker?: Lifecycle
   wechatContextWorker?: Lifecycle
   githubIngestWorker?: Lifecycle
+  githubContextWorker?: Lifecycle
   collections?: CollectionRouteDependencies
   following?: { repository: FollowingRepository; installationKey: string }
   goals?: GoalService
@@ -66,12 +67,14 @@ export function buildApp(deps: AppDependencies) {
       deps.analysisWorker?.start()
       deps.wechatContextWorker?.start()
       deps.githubIngestWorker?.start()
+      deps.githubContextWorker?.start()
     })
     app.addHook('onClose', async () => {
       scheduler?.stop()
       deps.analysisWorker?.stop()
       deps.wechatContextWorker?.stop()
       deps.githubIngestWorker?.stop()
+      deps.githubContextWorker?.stop()
     })
   }
 

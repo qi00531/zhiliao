@@ -55,4 +55,10 @@ describe('GitHub local migrations', () => {
     expect(sql).toContain('event_id uuid not null references github_events(id)')
     expect(sql).toContain('create table github_insight_sources')
   })
+
+  it('supports not_configured batches when AI is absent', async () => {
+    const sql = await read('021_github_batch_not_configured.sql')
+    expect(sql).toContain('github_context_batches_status_check')
+    expect(sql).toContain("'not_configured'")
+  })
 })

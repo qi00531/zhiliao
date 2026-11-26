@@ -29,6 +29,8 @@ import { createWechatContextWorker } from './wechat/context-worker'
 import { GithubRelayClient } from './github/relay-client'
 import { GithubRepository } from './github/repository'
 import { createGithubIngestWorker } from './github/ingest-worker'
+import { createGithubContextAnalyzer } from './github/analyzer'
+import { createGithubContextWorker } from './github/context-worker'
 
 const config = readConfig(process.env)
 const pool = createPool(config.databaseUrl)
@@ -58,15 +60,22 @@ const wechatContextWorker = createWechatContextWorker({
   analyzer: config.ai ? createWechatContextAnalyzer(config.ai) : null,
   intervalMs: 5_000,
 })
-const githubIngestWorker = config.githubRelay ? createGithubIngestWorker({
+const githubRelayConfig = config.githubRelay
+const githubRepository = githubRelayConfig ? new GithubRepository(pool) : null
+const githubIngestWorker = githubRelayConfig && githubRepository ? createGithubIngestWorker({
   relay: new GithubRelayClient({
-    relayUrl: config.githubRelay.relayUrl,
-    clientToken: config.githubRelay.clientToken,
-    timeoutMs: config.githubRelay.timeoutMs,
+    relayUrl: githubRelayConfig.relayUrl,
+    clientToken: githubRelayConfig.clientToken,
+    timeoutMs: githubRelayConfig.timeoutMs,
   }),
-  repository: new GithubRepository(pool),
-  currentGithubLogin: config.githubRelay.currentGithubLogin,
-  intervalMs: config.githubRelay.pollIntervalMs,
+  repository: githubRepository,
+  currentGithubLogin: githubRelayConfig.currentGithubLogin,
+  intervalMs: githubRelayConfig.pollIntervalMs,
+}) : undefined
+const githubContextWorker = githubRelayConfig && githubRepository ? createGithubContextWorker({
+  repository: githubRepository,
+  analyzer: config.ai ? createGithubContextAnalyzer(config.ai) : null,
+  intervalMs: githubRelayConfig.pollIntervalMs,
 }) : undefined
 const app = buildApp({
   repository,
@@ -94,6 +103,7 @@ const app = buildApp({
   wechat: { store: wechatStore, insights: wechatContextRepository },
   wechatContextWorker,
   githubIngestWorker,
+  githubContextWorker,
 })
 
 app.addHook('onClose', async () => { await pool.end() })
