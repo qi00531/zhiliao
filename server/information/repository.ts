@@ -3,7 +3,7 @@ import type { Pool, PoolClient } from 'pg'
 type Queryable = Pool | PoolClient
 
 export interface SnapshotInput {
-  kind: 'text' | 'webpage' | 'file' | 'rss' | 'chatgpt' | 'wechat'
+  kind: 'text' | 'webpage' | 'file' | 'rss' | 'chatgpt' | 'wechat' | 'github'
   canonicalKey: string
   stableKey: string
   title: string
@@ -37,7 +37,11 @@ export class InformationRepository {
     )
   }
 
-  private async persist(target: Queryable, input: SnapshotInput): Promise<StoredSnapshot> {
+  private async persist(
+    target: Queryable,
+    input: SnapshotInput,
+    options: { enqueueAnalysis?: boolean } = {},
+  ): Promise<StoredSnapshot> {
     const source = await target.query(
       `insert into information_sources (workspace_id, kind, canonical_key, title, original_url)
        values ($1,$2,$3,$4,$5)
@@ -69,7 +73,9 @@ export class InformationRepository {
        on conflict (snapshot_id, coalesce(source_url, ''), locator) do nothing`,
       [snapshotId, input.sourceUrl, input.locator, input.excerpt],
     )
-    if (created) await this.enqueueSnapshot(snapshotId, Boolean(input.contentText.trim()), target)
+    if (created && options.enqueueAnalysis !== false) {
+      await this.enqueueSnapshot(snapshotId, Boolean(input.contentText.trim()), target)
+    }
     return { sourceId, documentId, snapshotId, created }
   }
 
@@ -92,7 +98,11 @@ export class InformationRepository {
     return this.persist(target, input)
   }
 
-  saveSnapshotInTransaction(client: PoolClient, input: SnapshotInput) {
-    return this.persist(client, input)
+  saveSnapshotInTransaction(
+    client: PoolClient,
+    input: SnapshotInput,
+    options: { enqueueAnalysis?: boolean } = {},
+  ) {
+    return this.persist(client, input, options)
   }
 }

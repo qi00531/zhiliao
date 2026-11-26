@@ -57,4 +57,21 @@ describe('InformationRepository', () => {
 
     expect(query.mock.calls.some(([sql]) => String(sql).includes('insert into content_analysis_jobs'))).toBe(false)
   })
+
+  it('can skip the generic analysis enqueue for prefixed snapshots', async () => {
+    const query = vi.fn()
+      .mockResolvedValueOnce({ rows: [{ id: 'source-1' }] })
+      .mockResolvedValueOnce({ rows: [{ id: 'document-1' }] })
+      .mockResolvedValueOnce({ rows: [{ id: 'snapshot-1', created: true }] })
+      .mockResolvedValueOnce({ rows: [] })
+    const repository = new InformationRepository({} as never)
+
+    await repository.saveSnapshotInTransaction(
+      { query } as never,
+      { ...input, kind: 'github', canonicalKey: 'github:456' },
+      { enqueueAnalysis: false },
+    )
+
+    expect(query.mock.calls.some(([sql]) => String(sql).includes('insert into content_analysis_jobs'))).toBe(false)
+  })
 })
