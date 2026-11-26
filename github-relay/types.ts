@@ -12,6 +12,10 @@ export interface RelayResponse {
   body?: unknown
 }
 
+export interface RelayHandler {
+  handle(request: RelayRequest): Promise<RelayResponse>
+}
+
 export type SupportedGithubEvent =
   | 'issues' | 'issue_comment' | 'pull_request' | 'pull_request_review'
   | 'pull_request_review_comment' | 'release' | 'workflow_run'
