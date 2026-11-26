@@ -46,6 +46,23 @@ export interface EncryptedDeliveryInput {
   }
 }
 
+export interface DeliveryMetadata {
+  workspaceId: string
+  deliveryId: string
+  event: SupportedGithubEvent
+  action: string
+  installationId: string
+  repositoryId: string | null
+  receivedAt?: Date
+}
+
+export interface ConnectionStatus {
+  connected: boolean
+  reconnectRequired: boolean
+  repositoryCount: number
+  lastDeliveryAt: string | null
+}
+
 export interface EncryptedLeasedTask {
   taskId: string
   deliveryId: string
@@ -293,6 +310,84 @@ export class GithubRelayRepository {
         ],
       )
       return { accepted: true }
+    })
+  }
+
+  async recordDelivery(input: DeliveryMetadata): Promise<{ accepted: boolean }> {
+    const receivedAt = input.receivedAt ?? new Date()
+    const result = await this.db.query(
+      `insert into github_deliveries (
+         workspace_id, delivery_id, event, action, installation_id, repository_id, received_at
+       ) values ($1, $2, $3, $4, $5, $6, $7)
+       on conflict (workspace_id, delivery_id) do nothing
+       returning delivery_id`,
+      [input.workspaceId, input.deliveryId, input.event, input.action, input.installationId, input.repositoryId, receivedAt],
+    )
+    return { accepted: Boolean(result.rowCount) }
+  }
+
+  async forgetDelivery(workspaceId: string, deliveryId: string): Promise<void> {
+    await this.db.query(
+      'delete from github_deliveries where workspace_id = $1 and delivery_id = $2',
+      [workspaceId, deliveryId],
+    )
+  }
+
+  async connectionStatus(workspaceId: string): Promise<ConnectionStatus> {
+    const result = await this.db.query<{
+      installation_id: string
+      removed_at: Date | null
+      suspended_at: Date | null
+      repository_count: number
+      last_delivery_at: Date | null
+    }>(
+      `select i.installation_id,
+              i.removed_at,
+              i.suspended_at,
+              (
+                select count(*)::int from github_authorized_repositories r
+                where r.workspace_id = i.workspace_id
+                  and r.installation_id = i.installation_id
+                  and r.removed_at is null
+              ) as repository_count,
+              (
+                select max(d.received_at) from github_deliveries d
+                where d.workspace_id = i.workspace_id
+              ) as last_delivery_at
+       from github_installations i
+       where i.workspace_id = $1
+       order by i.created_at desc
+       limit 1`,
+      [workspaceId],
+    )
+    const row = result.rows[0]
+    if (!row) {
+      return { connected: false, reconnectRequired: false, repositoryCount: 0, lastDeliveryAt: null }
+    }
+    const reconnectRequired = Boolean(row.removed_at || row.suspended_at)
+    return {
+      connected: !reconnectRequired,
+      reconnectRequired,
+      repositoryCount: row.repository_count,
+      lastDeliveryAt: row.last_delivery_at ? new Date(row.last_delivery_at).toISOString() : null,
+    }
+  }
+
+  async disconnect(workspaceId: string): Promise<void> {
+    const now = new Date()
+    await this.transaction(async (target) => {
+      await target.query(
+        `update github_installations
+         set removed_at = $2, updated_at = $2
+         where workspace_id = $1 and removed_at is null`,
+        [workspaceId, now],
+      )
+      await target.query(
+        `update github_authorized_repositories
+         set removed_at = $2, updated_at = $2
+         where workspace_id = $1 and removed_at is null`,
+        [workspaceId, now],
+      )
     })
   }
 

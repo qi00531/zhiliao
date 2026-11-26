@@ -213,6 +213,14 @@ describeDatabase('GithubRelayRepository with PostgreSQL', () => {
     expect(await repository.findWorkspaceByInstallation('missing-installation')).toBeNull()
   })
 
+  it('reports the connected installation and repository count', async () => {
+    await expect(repository.connectionStatus(workspaceId)).resolves.toMatchObject({
+      connected: true,
+      reconnectRequired: false,
+      repositoryCount: 1,
+    })
+  })
+
   it('accepts a delivery once, leases it, and clears ciphertext after acknowledgement', async () => {
     const input = databaseDelivery()
     expect(await repository.acceptDelivery(input)).toEqual({ accepted: true })
@@ -275,5 +283,14 @@ describeDatabase('GithubRelayRepository with PostgreSQL', () => {
   it('rejects task operations for a mismatched client token', async () => {
     await expect(repository.leaseTasks(workspaceId, hashClientToken('other-token'), 20, now))
       .rejects.toThrow('GITHUB_RELAY_AUTH_FAILED')
+  })
+
+  it('disconnects and reports reconnect required', async () => {
+    await repository.disconnect(workspaceId)
+    await expect(repository.connectionStatus(workspaceId)).resolves.toMatchObject({
+      connected: false,
+      reconnectRequired: true,
+      repositoryCount: 0,
+    })
   })
 })
