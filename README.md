@@ -77,7 +77,7 @@ docker compose volumes
 
 ## GitHub 信息链路
 
-- 本地服务通过 `GITHUB_RELAY_URL` 与 `GITHUB_RELAY_CLIENT_TOKEN` 主动领取 Relay 任务；`GITHUB_CURRENT_LOGIN` 用于判断指派、Review、作者与参与关系。
+- 本地服务通过 `GITHUB_RELAY_URL` 与 `GITHUB_RELAY_CLIENT_TOKEN` 主动领取 Relay 任务；Vercel 部署的 `GITHUB_RELAY_URL` 必须包含 `/api/github` 前缀。`GITHUB_CURRENT_LOGIN` 用于判断指派、Review、作者与参与关系。
 - 只保存标准化后的必要字段与不可变信息快照，不保存 Relay 的原始加密载荷；一个 Delivery 只入库一次。
 - 同一仓库对象在最后一个事件后静默 5 分钟关闭批次；首次领取冻结最近 30 分钟、最多 50 条上下文。
 - 模型只生成 `action` 或 `notice`，每张卡片必须引用当前批次的真实 GitHub 事件；无来源、伪造来源或凭空日期/责任人的结果不会入库。
