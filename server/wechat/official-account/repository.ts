@@ -238,15 +238,24 @@ export class OfficialAccountRepository {
   }
 
   async latestStatus() {
-    const [run, selected] = await Promise.all([
+    const [run, selected, success] = await Promise.all([
       this.pool.query(
         `select status,finished_at,error,decrypt_mode,wal_frames,wal_committed
          from wechat_official_poll_runs where workspace_id=$1 order by finished_at desc limit 1`,
         [this.workspaceId],
       ),
       this.pool.query(`select count(*)::int count from wechat_official_accounts where workspace_id=$1 and selected`, [this.workspaceId]),
+      this.pool.query(
+        `select max(finished_at) last_success_at from wechat_official_poll_runs
+         where workspace_id=$1 and status in ('awaiting_selection','baselined','idle','ingested')`,
+        [this.workspaceId],
+      ),
     ])
-    return { lastRun: run.rows[0] ?? null, selectedCount: Number(selected.rows[0]?.count ?? 0) }
+    return {
+      lastRun: run.rows[0] ?? null,
+      selectedCount: Number(selected.rows[0]?.count ?? 0),
+      lastSuccessAt: success.rows[0]?.last_success_at as Date | null ?? null,
+    }
   }
 
   async listArticles(options: { accountId?: string; limit?: number; before?: Date } = {}) {

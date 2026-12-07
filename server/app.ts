@@ -18,6 +18,8 @@ import type { ChatgptTasksRepository } from './chatgpt/tasks-repository'
 import { registerWechatRoutes } from './routes/wechat'
 import type { WechatInsightStore, WechatRunStore } from './routes/wechat'
 import { registerGithubRoutes, type GithubRouteDependencies } from './routes/github'
+import { registerWechatOfficialAccountRoutes } from './routes/wechat-official-accounts'
+import type { OfficialAccountRepository } from './wechat/official-account/repository'
 
 interface Lifecycle { start(): void; stop(): void }
 interface AppDependencies extends RssRouteDependencies {
@@ -34,12 +36,15 @@ interface AppDependencies extends RssRouteDependencies {
   wechatContextWorker?: Lifecycle
   githubIngestWorker?: Lifecycle
   githubContextWorker?: Lifecycle
+  wechatOfficialAccountWorker?: Lifecycle
   collections?: CollectionRouteDependencies
   following?: { repository: FollowingRepository; installationKey: string }
   goals?: GoalService
   chatgptTasks?: Pick<ChatgptTasksRepository, 'listRecent' | 'updateStatus'>
   wechat?: { store: WechatRunStore; insights: WechatInsightStore }
   github?: GithubRouteDependencies
+  wechatOfficialAccounts?: Pick<OfficialAccountRepository,
+    'latestStatus' | 'listAccounts' | 'setSelected' | 'listArticles' | 'listInsights' | 'getInsight'>
   startWorker?: boolean
 }
 
@@ -56,6 +61,7 @@ export function buildApp(deps: AppDependencies) {
   if (deps.chatgptTasks) registerChatgptTaskRoutes(app, deps.chatgptTasks)
   if (deps.wechat) registerWechatRoutes(app, deps.wechat.store, deps.wechat.insights)
   if (deps.github) registerGithubRoutes(app, deps.github)
+  if (deps.wechatOfficialAccounts) registerWechatOfficialAccountRoutes(app, deps.wechatOfficialAccounts)
 
   const scheduler = deps.repository.claimDueSources ? createRssScheduler({
     repository: { claimDueSources: deps.repository.claimDueSources.bind(deps.repository) },
@@ -71,6 +77,7 @@ export function buildApp(deps: AppDependencies) {
       deps.wechatContextWorker?.start()
       deps.githubIngestWorker?.start()
       deps.githubContextWorker?.start()
+      deps.wechatOfficialAccountWorker?.start()
     })
     app.addHook('onClose', async () => {
       scheduler?.stop()
@@ -78,6 +85,7 @@ export function buildApp(deps: AppDependencies) {
       deps.wechatContextWorker?.stop()
       deps.githubIngestWorker?.stop()
       deps.githubContextWorker?.stop()
+      deps.wechatOfficialAccountWorker?.stop()
     })
   }
 

@@ -31,6 +31,9 @@ import { GithubRepository } from './github/repository'
 import { createGithubIngestWorker } from './github/ingest-worker'
 import { createGithubContextAnalyzer } from './github/analyzer'
 import { createGithubContextWorker } from './github/context-worker'
+import { OfficialAccountRepository } from './wechat/official-account/repository'
+import { createOfficialAccountAnalyzer } from './wechat/official-account/analyzer'
+import { createOfficialAccountWorker } from './wechat/official-account/worker'
 
 const config = readConfig(process.env)
 const pool = createPool(config.databaseUrl)
@@ -43,7 +46,8 @@ const fetchFeed = createFeedFetcher({ timeoutMs: config.fetchTimeoutMs, maxBytes
 const informationRepository = new InformationRepository(pool)
 const knowledge = createKnowledgeService(new KnowledgeRepository(pool))
 const collections = createCollectionService(new CollectionRepository(pool))
-const goals = createGoalService(new GoalRepository(pool), config.ai ? createCollectionPlanner(config.ai) : undefined)
+const goalRepository = new GoalRepository(pool)
+const goals = createGoalService(goalRepository, config.ai ? createCollectionPlanner(config.ai) : undefined)
 const service = createRssIngestionService({ repository, fetchFeed, information: informationRepository })
 const intakeRepository = new IntakeRepository(pool)
 const fetchWeb = createWebFetcher({ timeoutMs: config.fetchTimeoutMs, maxBytes: config.maxFeedBytes })
@@ -78,6 +82,13 @@ const githubContextWorker = githubRelayConfig && githubRepository ? createGithub
   analyzer: config.ai ? createGithubContextAnalyzer(config.ai) : null,
   intervalMs: githubRelayConfig.pollIntervalMs,
 }) : undefined
+const officialAccountRepository = new OfficialAccountRepository(pool, informationRepository)
+const wechatOfficialAccountWorker = createOfficialAccountWorker({
+  repository: officialAccountRepository,
+  goals: goalRepository,
+  analyzer: config.ai ? createOfficialAccountAnalyzer(config.ai) : null,
+  intervalMs: 5_000,
+})
 const app = buildApp({
   repository,
   service,
@@ -105,6 +116,8 @@ const app = buildApp({
   wechatContextWorker,
   githubIngestWorker,
   githubContextWorker,
+  wechatOfficialAccountWorker,
+  wechatOfficialAccounts: officialAccountRepository,
   github: {
     relay: githubRelayClient,
     repository: githubRepository,
