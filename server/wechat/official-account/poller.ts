@@ -24,7 +24,6 @@ export function createOfficialAccountPoller(options: {
       await runOnce()
       schedule()
     }, options.intervalMs)
-    timer.unref()
   }
 
   function start() {
