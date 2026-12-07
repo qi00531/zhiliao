@@ -84,6 +84,15 @@ docker compose volumes
 - 设置页“GitHub”默认只显示连接状态、授权仓库数、管理授权仓库和断开连接；最近 Webhook、任务状态和错误码只在异常时折叠在“连接详情”。
 - Relay 生产地址为 `https://zhiliao-github-relay.vercel.app`，托管数据库为 Neon；普通 Push、公共仓库发现、自动评论/修改 Issue/合并 PR 不在本轮范围。
 
+## 微信公众号信息链路
+
+- API 和标题相关性分析随正常的 `npm run server:start`（或 `server:dev`）运行；本机微信数据库采集是独立进程，使用 `npm run wechat:official-account:poll`。
+- 在设置中选择公众号后只从当前时点建立基线，不导入历史文章。新文章会完整进入“来源”档案；主界面只展示与当前活跃目标明确相关的标题级“需要知道”结果。
+- 只持久化标题、公众号、发布时间、接收时间和规范化文章链接，以及对应的信息库元数据快照。不保存正文、图片、封面、原始 XML、加密数据库、WAL 内容或解密密钥。
+- 本地数据库能识别的是出现过公众号消息表的候选账号，不保证等同于微信当前“已关注公众号”列表；新发现账号不会自动选中。
+- 当前不解析正文、图片、文件、转发卡片，也不包含外部公众号采集器。模型只接收目标标题与文章标题元数据，不读取正文。
+- 轮询频率目前为 10–30 秒、默认 15 秒；是否真正使用 WAL 增量解密仍需以本机运行记录为准，完整快照回退不影响元数据正确性，但可能更慢。
+
 ## 验证
 
 ```bash
@@ -92,16 +101,17 @@ npm test
 npm run build
 TEST_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/zhiliao_test npm test -- server/rss/rss-flow.test.ts
 TEST_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/zhiliao_test npm test -- server/github
+TEST_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/zhiliao_test npm test -- server/wechat/official-account/flow.test.ts
 ```
 
 数据库集成测试使用专用 `zhiliao_test` 数据库和独立 workspace，只删除测试自己创建的数据。GitHub 本地流程测试还会使用独立 workspace 清理 `github_*` 与关联的 `information_*` 行。
 
 ## 当前页面
 
-- “现在”：展示真实 RSS 更新、已导入 ChatGPT 对话中的近期行动候选、授权群微信中聚合出的“行动/需要知道”卡片，以及 GitHub Issue/PR/Release/CI 聚合结果；点击卡片可查看实际收到的原始消息或 GitHub 事件。
+- “现在”：展示真实 RSS 更新、已导入 ChatGPT 对话中的近期行动候选、授权群微信中聚合出的“行动/需要知道”卡片、与当前目标明确相关的公众号标题级结果，以及 GitHub Issue/PR/Release/CI 聚合结果；点击卡片可查看实际来源。
 - “保存相关知识”：只在真实分析完成且判断为可复用时出现；点击后才持久化。
 - “知识库”：从 PostgreSQL 读取确认过的主题，展示摘要、要点、来源及手动建立的主题关联。
-- “设置”：集中管理 RSS 抓取频率、暂停和重试；微信显示“本地同步待验证”及最近运行状态；GitHub 显示连接状态、授权仓库数、管理授权仓库和断开连接，异常时才展开“连接详情”。
+- “设置”：集中管理 RSS 抓取频率、暂停和重试；微信显示本地群聊同步状态，并提供精简的公众号状态、选择和完整文章来源档案；GitHub 显示连接状态、授权仓库数、管理授权仓库和断开连接，异常时才展开“连接详情”。
 - “接入信息”：顶部入口、右下角或 `Ctrl/Command + K` 接入文字、链接和文件。
 
 海报行动、模拟消息、模拟知识和模拟问答已移除。页面不会用本地假数据代替尚未完成的后端能力。
