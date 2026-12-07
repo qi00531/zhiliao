@@ -270,6 +270,11 @@ export interface WechatDatabaseSet {
   messages: string[]
 }
 
+export interface WechatOfficialAccountDatabaseSet {
+  contact: string
+  bizMessages: string[]
+}
+
 /**
  * Resolves the three database groups used by the incremental reader. Only
  * message_<n>.db shards are included; FTS/resource/biz databases are ignored
@@ -289,4 +294,21 @@ export async function resolveWechatDatabaseSet(accountDirectory: string): Promis
   await stat(contact)
   await stat(session)
   return { contact, session, messages: messageFiles }
+}
+
+export async function resolveWechatOfficialAccountDatabaseSet(
+  accountDirectory: string,
+): Promise<WechatOfficialAccountDatabaseSet> {
+  const account = await resolveWechatDatabasePath(accountDirectory)
+  const storage = join(account, 'db_storage')
+  const contact = join(storage, 'contact', 'contact.db')
+  const messageDir = join(storage, 'message')
+  const bizMessages = (await readdir(messageDir))
+    .map((name) => ({ name, match: /^biz_message_(\d+)\.db$/.exec(name) }))
+    .filter((item): item is { name: string; match: RegExpExecArray } => item.match !== null)
+    .sort((left, right) => Number(left.match[1]) - Number(right.match[1]))
+    .map((item) => join(messageDir, item.name))
+  if (bizMessages.length === 0) throw new Error(`No biz_message_<n>.db under ${messageDir}`)
+  await stat(contact)
+  return { contact, bizMessages }
 }

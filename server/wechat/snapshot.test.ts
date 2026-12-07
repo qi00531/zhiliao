@@ -11,6 +11,7 @@ import {
   removeWechatSnapshot,
   resolveWechatAccountDirectory,
   resolveWechatDatabaseSet,
+  resolveWechatOfficialAccountDatabaseSet,
 } from './snapshot'
 import { WAL_MAGIC_LE_CHECKSUM, walChecksum } from './wal'
 
@@ -149,5 +150,28 @@ describe('WeChat account resolution', () => {
     expect(set.messages.map((path) => path.split('/').pop())).toEqual(['message_0.db', 'message_1.db'])
     expect(set.contact.endsWith('contact/contact.db')).toBe(true)
     expect(set.session.endsWith('session/session.db')).toBe(true)
+  })
+
+  it('selects only numbered biz_message shards in numeric order', async () => {
+    const root = tempDir()
+    const messageDir = join(root, 'db_storage', 'message')
+    mkdirSync(messageDir, { recursive: true })
+    for (const name of ['biz_message_10.db', 'biz_message_2.db', 'biz_message_fts.db', 'message_0.db']) {
+      writeFileSync(join(messageDir, name), 'x')
+    }
+    mkdirSync(join(root, 'db_storage', 'contact'), { recursive: true })
+    writeFileSync(join(root, 'db_storage', 'contact', 'contact.db'), 'x')
+
+    const set = await resolveWechatOfficialAccountDatabaseSet(root)
+    expect(set.bizMessages.map((path) => path.split('/').pop())).toEqual(['biz_message_2.db', 'biz_message_10.db'])
+    expect(set.contact.endsWith('contact/contact.db')).toBe(true)
+  })
+
+  it('fails closed when no official-account shard exists', async () => {
+    const root = tempDir()
+    mkdirSync(join(root, 'db_storage', 'message'), { recursive: true })
+    mkdirSync(join(root, 'db_storage', 'contact'), { recursive: true })
+    writeFileSync(join(root, 'db_storage', 'contact', 'contact.db'), 'x')
+    await expect(resolveWechatOfficialAccountDatabaseSet(root)).rejects.toThrow('No biz_message_<n>.db')
   })
 })
