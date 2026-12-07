@@ -203,7 +203,7 @@ export class OfficialAccountRepository {
     if (!batch.rowCount) {
       batch = await client.query(
         `insert into wechat_official_batches(workspace_id,first_article_at,last_article_at,quiet_until)
-         values($1,$2,$2,$2+interval '60 seconds') returning id`,
+         values($1,$2::timestamptz,$2::timestamptz,$2::timestamptz+interval '60 seconds') returning id`,
         [this.workspaceId, receivedAt],
       )
     } else {
