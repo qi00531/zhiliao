@@ -51,6 +51,7 @@ export function readOfficialNotifications(options: {
   bizDbs: string[]
   accountIds: string[]
   cursors: Map<string, OfficialAccountCursor>
+  baselines?: Map<string, OfficialAccountCursor>
   lookbackSeconds: number
   limit: number
 }): { notifications: OfficialAccountNotification[]; nextCursors: Map<string, OfficialAccountCursor>; skipped: number } {
@@ -76,6 +77,9 @@ export function readOfficialNotifications(options: {
     }
     rows.sort((left, right) => left.create_time - right.create_time || left.local_id - right.local_id)
     for (const row of rows.slice(0, options.limit)) {
+      const baseline = options.baselines?.get(accountId)
+      if (baseline && (row.create_time < baseline.receivedAtSeconds
+        || (row.create_time === baseline.receivedAtSeconds && row.local_id <= baseline.localId))) continue
       const current = nextCursors.get(accountId)
       if (!current || row.create_time > current.receivedAtSeconds || (row.create_time === current.receivedAtSeconds && row.local_id > current.localId)) {
         nextCursors.set(accountId, { receivedAtSeconds: row.create_time, localId: row.local_id })

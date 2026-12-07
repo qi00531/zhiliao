@@ -97,7 +97,7 @@ export class OfficialAccountRepository {
 
   async getSelectedWithCursors() {
     const result = await this.pool.query(
-      `select a.account_id,a.display_name,s.cursor_time,s.cursor_local_id
+      `select a.account_id,a.display_name,a.baseline_time,a.baseline_local_id,s.cursor_time,s.cursor_local_id
        from wechat_official_accounts a
        left join wechat_official_sync_state s
          on s.workspace_id=a.workspace_id and s.account_id=a.account_id
@@ -107,6 +107,10 @@ export class OfficialAccountRepository {
     return result.rows.map((row) => ({
       accountId: row.account_id as string,
       displayName: row.display_name as string,
+      baseline: row.baseline_time === null ? null : {
+        receivedAtSeconds: Number(row.baseline_time),
+        localId: Number(row.baseline_local_id),
+      },
       cursor: row.cursor_time === null ? null : {
         receivedAtSeconds: Number(row.cursor_time),
         localId: Number(row.cursor_local_id),

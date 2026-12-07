@@ -58,10 +58,12 @@ export async function syncOfficialAccountsOnce(options: {
       return outcome
     }
     const cursors = new Map(selected.map((account) => [account.accountId, account.cursor!]))
+    const baselines = new Map(selected.flatMap((account) => account.baseline ? [[account.accountId, account.baseline] as const] : []))
     const read = (options.readNotifications ?? readOfficialNotifications)({
       bizDbs: prepared.bizDatabasePaths,
       accountIds: selected.map((account) => account.accountId),
       cursors,
+      baselines,
       lookbackSeconds: options.lookbackSeconds ?? 300,
       limit: options.limit ?? 1_000,
     })

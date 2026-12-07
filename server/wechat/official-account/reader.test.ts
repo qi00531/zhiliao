@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
@@ -57,5 +57,21 @@ describe('official account reader', () => {
       lookbackSeconds: 300, limit: 20,
     })
     expect(result.notifications).toHaveLength(1)
+  })
+
+  it('never reparses malformed rows at or before the selection baseline', () => {
+    const { biz, accountId } = fixture()
+    const db = new DatabaseSync(biz)
+    const table = `Msg_${createHash('md5').update(accountId).digest('hex')}`
+    db.prepare(`update "${table}" set message_content='legacy-invalid' where local_id=1`).run()
+    db.close()
+    const result = readOfficialNotifications({
+      bizDbs: [biz], accountIds: [accountId],
+      cursors: new Map([[accountId, { receivedAtSeconds: 1765000100, localId: 1 }]]),
+      baselines: new Map([[accountId, { receivedAtSeconds: 1765000100, localId: 1 }]]),
+      lookbackSeconds: 300, limit: 20,
+    })
+    expect(result.notifications).toEqual([])
+    expect(result.nextCursors.get(accountId)).toEqual({ receivedAtSeconds: 1765000110, localId: 2 })
   })
 })
