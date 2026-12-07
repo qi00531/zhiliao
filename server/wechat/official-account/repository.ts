@@ -335,7 +335,9 @@ export class OfficialAccountRepository {
 
   async markBatchFailure(batchId: string, code: string, message: string, retryable: boolean) {
     await this.pool.query(
-      `update wechat_official_batches set status=$3,last_error_code=$4,last_error_message=$5,updated_at=now()
+      `update wechat_official_batches set status=$3,last_error_code=$4,last_error_message=$5,
+       quiet_until=case when $4='AI_NOT_CONFIGURED' then now()+interval '60 seconds' else quiet_until end,
+       claimed_at=null,updated_at=now()
        where workspace_id=$1 and id=$2`,
       [this.workspaceId, batchId, code === 'AI_NOT_CONFIGURED' ? 'not_configured' : retryable ? 'retryable' : 'failed', code, message.slice(0, 500)],
     )

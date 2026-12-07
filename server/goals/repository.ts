@@ -14,6 +14,14 @@ export class GoalRepository {
     return result.rows
   }
 
+  async listActiveGoalTitles(): Promise<Array<{ id: string; title: string }>> {
+    const result = await this.pool.query(
+      `select id,title from goals where workspace_id=$1 and status='active' order by created_at,id`,
+      [this.workspaceId],
+    )
+    return result.rows.map((row) => ({ id: row.id as string, title: row.title as string }))
+  }
+
   async listCollectionItems() {
     const result = await this.pool.query(`select i.id,i.title,i.description,i.source_url,i.creator_name,
       array_agg(distinct s.collection_kind) kinds
