@@ -3,8 +3,8 @@ import type { GoalRepository } from '../../goals/repository'
 import type { OfficialAccountAnalyzer } from './analyzer'
 import type { OfficialAccountRepository } from './repository'
 
-interface WorkerRepository extends Pick<OfficialAccountRepository,
-  'claimBatch' | 'loadBatchInput' | 'completeBatch' | 'markBatchFailure' | 'recoverStaleBatches'> {}
+type WorkerRepository = Pick<OfficialAccountRepository,
+  'claimBatch' | 'loadBatchInput' | 'completeBatch' | 'markBatchFailure' | 'recoverStaleBatches'>
 
 function safeError(error: unknown) {
   return error instanceof AnalysisError ? error : new AnalysisError('AI_UPSTREAM_FAILED', true, '模型服务暂时不可用')

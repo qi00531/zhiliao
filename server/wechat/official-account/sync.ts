@@ -6,8 +6,8 @@ import {
 } from './reader'
 import type { PreparedOfficialAccountSnapshot } from './snapshot'
 
-interface SyncRepository extends Pick<OfficialAccountRepository,
-  'upsertDiscoveredAccounts' | 'getSelectedWithCursors' | 'setSelected' | 'ingestNotifications' | 'recordPoll'> {}
+type SyncRepository = Pick<OfficialAccountRepository,
+  'upsertDiscoveredAccounts' | 'getSelectedWithCursors' | 'setSelected' | 'ingestNotifications' | 'recordPoll'>
 
 export type OfficialAccountSyncOutcome = {
   status: 'awaiting_selection' | 'baselined' | 'idle' | 'ingested'

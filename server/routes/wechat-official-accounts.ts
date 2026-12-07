@@ -5,7 +5,10 @@ import type { OfficialAccountRepository } from '../wechat/official-account/repos
 type Repository = Pick<OfficialAccountRepository,
   'latestStatus' | 'listAccounts' | 'setSelected' | 'listArticles' | 'listInsights' | 'getInsight'>
 
-const accountIdSchema = z.string().min(1).max(255).regex(/^[^\u0000-\u001f]+$/)
+const accountIdSchema = z.string().min(1).max(255).refine(
+  (value) => [...value].every((character) => character.charCodeAt(0) >= 32),
+  'invalid account id',
+)
 const uuidSchema = z.string().uuid()
 
 function article(row: Record<string, unknown>) {

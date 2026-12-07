@@ -8,6 +8,7 @@ export interface EvidenceViewModel {
   locator: string
   url?: string | null
   links?: Array<{ label: string; url: string }>
+  linkPrefix?: string
   related?: Array<{ snapshotId: string; title: string }>
 }
 

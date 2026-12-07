@@ -393,6 +393,30 @@ main { width: min(100% - 40px, 1160px); margin: 0 auto; }
 .wechat-message--notice .signal__kind { color: var(--new); }
 .wechat-message__detail { max-width: 620px; margin: 0; color: #64645c; font-size: 14px; line-height: 1.75; }
 .wechat-source-thread { font-size: 13px; line-height: 1.9; }
+.official-status { border-bottom: 1px solid rgba(52,52,44,.11); }
+.official-status > button { flex: 0 0 auto; padding: 7px 11px; border: 1px solid var(--hairline); border-radius: 3px; }
+.official-status--connected strong { color: #39725d; }
+.official-status--needs_attention strong { color: #9a563f; }
+.official-manager { width: min(94vw, 650px); overflow-y: auto; }
+.official-search { display: flex !important; justify-content: flex-start !important; gap: 9px !important; padding: 10px 12px !important; background: rgba(255,255,255,.3); border: 1px solid var(--hairline) !important; }
+.official-search input { width: 100%; background: transparent; border: 0; outline: 0; font: inherit; }
+.official-account-list { max-height: 245px; overflow-y: auto; margin-top: 12px; border-bottom: 1px solid var(--hairline); }
+.official-account-list label { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 2px; border-top: 1px solid var(--hairline); cursor: pointer; }
+.official-account-list label > span { display: flex; min-width: 0; flex-direction: column; gap: 4px; }
+.official-account-list strong { overflow: hidden; font-family: 'Source Han Serif SC', 'Songti SC', serif; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.official-account-list small, .official-baseline-note { color: var(--muted); font-size: 10px; }
+.official-baseline-note { margin: 11px 0 25px; line-height: 1.7; }
+.official-sources { padding-top: 24px; border-top: 1px solid rgba(52,52,44,.2); }
+.official-sources__heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 15px; margin-bottom: 12px; }
+.official-sources h3 { margin: 4px 0 0; font-family: 'Source Han Serif SC', 'Songti SC', serif; font-size: 19px; }
+.official-sources select { max-width: 180px; padding: 6px 8px; color: var(--muted); background: transparent; border: 1px solid var(--hairline); font-size: 11px; }
+.official-source-list article { position: relative; padding: 15px 78px 15px 2px; border-top: 1px solid var(--hairline); }
+.official-source-list article > div { display: flex; gap: 8px; color: var(--muted); font-size: 10px; }
+.official-source-list h4 { margin: 7px 0 0; font-family: 'Source Han Serif SC', 'Songti SC', serif; font-size: 13px; font-weight: 500; line-height: 1.5; }
+.official-source-list button { position: absolute; top: 50%; right: 2px; display: inline-flex; align-items: center; gap: 4px; padding: 0; transform: translateY(-50%); color: #52655a; background: transparent; border: 0; font-size: 10px; cursor: pointer; }
+.official-empty { padding: 24px 0; color: var(--muted); border-top: 1px solid var(--hairline); font-size: 11px; }
+.official-more { width: 100%; padding: 10px; color: var(--muted); background: transparent; border: 1px solid var(--hairline); cursor: pointer; }
+.official-insight .signal__kind { color: var(--new); }
 .settings-group select { padding: 7px 25px 7px 9px; color: #4c4d46; background: rgba(255,255,255,.32); border: 1px solid var(--hairline); border-radius: 2px; font-size: 11px; }
 .watch-row { display: grid; grid-template-columns: 1fr auto auto; }
 .switch { width: 36px; height: 20px; padding: 2px; background: #c8c5ba; border: 0; border-radius: 12px; cursor: pointer; }
