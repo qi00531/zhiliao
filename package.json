@@ -18,6 +18,8 @@
     "wechat:poll": "node --env-file=.env --import tsx server/wechat/cli.ts --loop",
     "wechat:plain-once": "node --env-file=.env --import tsx server/wechat/plain-cli.ts",
     "wechat:plain-poll": "node --env-file=.env --import tsx server/wechat/plain-cli.ts --loop",
+    "wechat:official-account:once": "node --env-file=.env --import tsx server/wechat/official-account/cli.ts",
+    "wechat:official-account:poll": "node --env-file=.env --import tsx server/wechat/official-account/cli.ts --loop",
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint .",

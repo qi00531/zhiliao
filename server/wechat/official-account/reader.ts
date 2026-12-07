@@ -96,3 +96,29 @@ export function readOfficialNotifications(options: {
   notifications.sort((left, right) => left.receivedAt.getTime() - right.receivedAt.getTime() || left.sourceLocalId - right.sourceLocalId)
   return { notifications, nextCursors, skipped }
 }
+
+export function latestOfficialAccountCursors(
+  bizDbs: string[],
+  accountIds: string[],
+): Map<string, OfficialAccountCursor> {
+  const cursors = new Map<string, OfficialAccountCursor>()
+  for (const accountId of accountIds) {
+    const table = messageTableName(accountId)
+    for (const path of bizDbs) {
+      const db = new DatabaseSync(path, { readOnly: true })
+      try {
+        if (!tableNames(db).has(table)) continue
+        const row = db.prepare(
+          `select local_id,create_time from ${quote(table)} order by create_time desc,local_id desc limit 1`,
+        ).get() as { local_id: number; create_time: number } | undefined
+        if (!row) continue
+        const current = cursors.get(accountId)
+        if (!current || row.create_time > current.receivedAtSeconds
+          || (row.create_time === current.receivedAtSeconds && row.local_id > current.localId)) {
+          cursors.set(accountId, { receivedAtSeconds: row.create_time, localId: row.local_id })
+        }
+      } finally { db.close() }
+    }
+  }
+  return cursors
+}

@@ -12,6 +12,7 @@ describe('readWechatConfig', () => {
       keyHelperPath: null,
       stateDirectory: null,
       pollIntervalMs: 7000,
+      officialAccountPollIntervalMs: 15000,
     })
     expect(DEFAULT_AUTHORIZED_GROUP).toBe('Future makers黑客松参赛选手群')
   })
@@ -26,6 +27,15 @@ describe('readWechatConfig', () => {
   it('bounds the poll interval', () => {
     expect(() => readWechatConfig({ WECHAT_DB_ROOT: '/data', WECHAT_POLL_INTERVAL_MS: '200' })).toThrow()
     expect(() => readWechatConfig({ WECHAT_DB_ROOT: '/data', WECHAT_POLL_INTERVAL_MS: '120000' })).toThrow()
+  })
+
+  it('reads and bounds the official account poll interval', () => {
+    expect(readWechatConfig({
+      WECHAT_DB_ROOT: '/data',
+      WECHAT_OFFICIAL_POLL_INTERVAL_MS: '10000',
+    }).officialAccountPollIntervalMs).toBe(10000)
+    expect(() => readWechatConfig({ WECHAT_DB_ROOT: '/data', WECHAT_OFFICIAL_POLL_INTERVAL_MS: '9999' })).toThrow()
+    expect(() => readWechatConfig({ WECHAT_DB_ROOT: '/data', WECHAT_OFFICIAL_POLL_INTERVAL_MS: '30001' })).toThrow()
   })
 
   it('reads an explicit helper path and account id', () => {

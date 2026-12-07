@@ -11,6 +11,7 @@ const schema = z.object({
   WECHAT_KEY_HELPER: z.string().min(1).optional(),
   WECHAT_STATE_DIR: z.string().min(1).optional(),
   WECHAT_POLL_INTERVAL_MS: z.coerce.number().int().min(1000).max(60_000).default(7000),
+  WECHAT_OFFICIAL_POLL_INTERVAL_MS: z.coerce.number().int().min(10_000).max(30_000).default(15_000),
 })
 
 export interface WechatConfig {
@@ -21,6 +22,7 @@ export interface WechatConfig {
   keyHelperPath: string | null
   stateDirectory: string | null
   pollIntervalMs: number
+  officialAccountPollIntervalMs: number
 }
 
 export function readWechatConfig(env: NodeJS.ProcessEnv): WechatConfig {
@@ -36,6 +38,7 @@ export function readWechatConfig(env: NodeJS.ProcessEnv): WechatConfig {
     keyHelperPath: value.WECHAT_KEY_HELPER ?? null,
     stateDirectory: value.WECHAT_STATE_DIR ?? null,
     pollIntervalMs: value.WECHAT_POLL_INTERVAL_MS,
+    officialAccountPollIntervalMs: value.WECHAT_OFFICIAL_POLL_INTERVAL_MS,
   }
 }
 
