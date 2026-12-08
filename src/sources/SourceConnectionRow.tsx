@@ -24,18 +24,16 @@ export function SourceConnectionRow({ source, busy, onToggle, onManage }: {
       <span className="source-connection__dot" aria-hidden="true" />
       {statusLabels[source.status]}
     </span>
-    {source.canToggle
-      ? <button
-          type="button"
-          role="switch"
-          className="source-switch"
-          aria-checked={enabled}
-          aria-label={`${enabled ? '暂停' : '开启'} ${source.name}`}
-          aria-busy={busy || undefined}
-          disabled={busy}
-          onClick={() => onToggle(source.id, !enabled)}
-        ><span className="source-switch__track" aria-hidden="true"><span className="source-switch__thumb" /></span></button>
-      : <span />}
+    <button
+      type="button"
+      role="switch"
+      className="source-switch"
+      aria-checked={enabled}
+      aria-label={`${enabled ? '暂停' : '开启'} ${source.name}`}
+      aria-busy={busy || undefined}
+      disabled={busy || !source.canToggle}
+      onClick={() => onToggle(source.id, !enabled)}
+    ><span className="source-switch__track" aria-hidden="true"><span className="source-switch__thumb" /></span></button>
     {source.canManage
       ? <button
           type="button"

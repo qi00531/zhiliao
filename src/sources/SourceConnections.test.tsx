@@ -24,13 +24,15 @@ describe('SourceConnections', () => {
     expect(screen.queryByText(/最近|已授权|个公众号|尽快|WAL|游标/)).not.toBeInTheDocument()
   })
 
-  it('renders a real switch only when canToggle is true', async () => {
+  it('always renders switches but enables only controls backed by a real API', async () => {
     const onToggle = vi.fn()
     render(<SourceConnections sources={sources} busyId={null} onToggle={onToggle} onManage={vi.fn()} />)
     const rss = screen.getByTestId('source-connection-rss')
     await userEvent.click(within(rss).getByRole('switch', { name: '暂停 RSS' }))
     expect(onToggle).toHaveBeenCalledWith('rss', false)
-    expect(screen.getAllByRole('switch')).toHaveLength(1)
+    expect(screen.getAllByRole('switch')).toHaveLength(6)
+    expect(within(screen.getByTestId('source-connection-github')).getByRole('switch', { name: '暂停 GitHub' })).toBeDisabled()
+    expect(within(screen.getByTestId('source-connection-chatgpt')).getByRole('switch', { name: '开启 ChatGPT' })).toBeDisabled()
   })
 
   it('routes management and marks only the experimental source', async () => {

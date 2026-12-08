@@ -278,7 +278,8 @@ describe('知了真实数据界面', () => {
     expect(within(list).queryByText(/最近更新|最近运行|已授权仓库|个公众号|尽快|WAL|游标/)).not.toBeInTheDocument()
     expect(screen.getAllByText('实验性')).toHaveLength(1)
     expect(within(screen.getByTestId('source-connection-collections')).getByText('实验性')).toBeVisible()
-    expect(screen.queryByRole('switch')).not.toBeInTheDocument()
+    expect(screen.getAllByRole('switch')).toHaveLength(6)
+    expect(screen.getAllByRole('switch').every((control) => control.hasAttribute('disabled'))).toBe(true)
   })
 
   it('pauses every RSS feed through the real bulk switch', async () => {
@@ -292,7 +293,8 @@ describe('知了真实数据界面', () => {
 
     await user.click(screen.getByRole('button', { name: '设置' }))
     const toggle = await screen.findByRole('switch', { name: '暂停 RSS' })
-    expect(screen.getAllByRole('switch')).toHaveLength(1)
+    expect(screen.getAllByRole('switch')).toHaveLength(6)
+    expect(screen.getAllByRole('switch').filter((control) => !control.hasAttribute('disabled'))).toEqual([toggle])
     await user.click(toggle)
 
     expect(request.patchBodies).toEqual([

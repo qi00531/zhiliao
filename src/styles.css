@@ -555,7 +555,8 @@ main { width: min(100% - 40px, 1160px); margin: 0 auto; }
   border: 0;
   cursor: pointer;
 }
-.source-switch:disabled { cursor: wait; opacity: .55; }
+.source-switch:disabled { cursor: not-allowed; opacity: .55; }
+.source-switch[aria-busy="true"] { cursor: wait; }
 .source-switch__track {
   position: relative;
   display: inline-block;
