@@ -28,6 +28,9 @@ function props(sourceId: SourceConnectionId | null) {
     wechatError: null,
     officialAccounts: [{ id: 'a', displayName: '测试号', selected: true }],
     onOfficialSelect: vi.fn(async () => undefined),
+    collectionItems: [{ id: 'c1', platform: 'xiaohongshu', title: '产品分析', creatorName: '作者', sourceUrl: 'https://www.xiaohongshu.com/explore/1', kinds: ['favorites'] }],
+    collectionsLoading: false,
+    collectionsError: null,
   }
 }
 
@@ -74,5 +77,11 @@ describe('SourceManagementDrawer', () => {
   it('renders nothing for sources without a real manager', () => {
     render(<SourceManagementDrawer {...props('chatgpt')} />)
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('restores collection content in its manager', () => {
+    render(<SourceManagementDrawer {...props('collections')} />)
+    expect(screen.getByRole('dialog', { name: '管理 收藏与喜欢' })).toBeVisible()
+    expect(screen.getByText('产品分析')).toBeVisible()
   })
 })

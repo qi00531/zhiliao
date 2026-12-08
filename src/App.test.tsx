@@ -32,6 +32,11 @@ function server(items: unknown[] = [], initialTopics: unknown[] = [], chatTasks:
     if (url === '/api/knowledge/topics' && (!init?.method || init.method === 'GET')) return Response.json({ topics })
     if (url === '/api/knowledge/chat-suggestions') return Response.json({ suggestions: [] })
     if (url === '/api/chatgpt/tasks') return Response.json({ tasks: chatTasks })
+    if (url === '/api/collections/status') return Response.json({ configured: true, sourceCount: 2, itemCount: 1 })
+    if (url === '/api/collections/items?limit=100') return Response.json({ items: [{
+      id: 'collection-1', platform: 'xiaohongshu', title: '恢复的收藏内容', creatorName: '作者',
+      sourceUrl: 'https://www.xiaohongshu.com/explore/1', kinds: ['favorites'],
+    }] })
     if (url === '/api/wechat/overview') return Response.json({ status: 'awaiting_real_sync_verification', lastRun: wechatRun, analysis: null, insights: wechatInsights })
     if (url === '/api/wechat/insights/i1') return Response.json({ id: 'i1', kind: 'action', title: '提交材料', detail: '整理后的要点', group: '测试授权群', sources: wechatSources })
     if (url === '/api/github/overview') return Response.json({ insights: githubInsights })
@@ -278,8 +283,11 @@ describe('知了真实数据界面', () => {
     expect(within(list).queryByText(/最近更新|最近运行|已授权仓库|个公众号|尽快|WAL|游标/)).not.toBeInTheDocument()
     expect(screen.getAllByText('实验性')).toHaveLength(1)
     expect(within(screen.getByTestId('source-connection-collections')).getByText('实验性')).toBeVisible()
+    expect(within(screen.getByTestId('source-connection-collections')).getByText('运行中')).toBeVisible()
     expect(screen.getAllByRole('switch')).toHaveLength(6)
     expect(screen.getAllByRole('switch').every((control) => control.hasAttribute('disabled'))).toBe(true)
+    await user.click(within(screen.getByTestId('source-connection-collections')).getByRole('button', { name: '管理 收藏与喜欢' }))
+    expect(await screen.findByText('恢复的收藏内容')).toBeVisible()
   })
 
   it('pauses every RSS feed through the real bulk switch', async () => {

@@ -21,6 +21,44 @@ export class CollectionRepository {
     } catch (error) { await client.query('rollback'); throw error } finally { client.release() }
   }
 
+  async status() {
+    const result = await this.pool.query(
+      `select count(distinct s.id)::int source_count,count(distinct i.id)::int item_count
+       from collection_sources s
+       left join collection_source_items si on si.source_id=s.id
+       left join collection_items i on i.id=si.item_id and i.workspace_id=s.workspace_id
+       where s.workspace_id=$1`,
+      [this.workspaceId],
+    )
+    const sourceCount = Number(result.rows[0]?.source_count ?? 0)
+    return {
+      configured: sourceCount > 0,
+      sourceCount,
+      itemCount: Number(result.rows[0]?.item_count ?? 0),
+    }
+  }
+
+  async listItems(limit = 50) {
+    const result = await this.pool.query(
+      `select i.id,i.platform,i.title,i.creator_name,i.source_url,
+       array_agg(distinct s.collection_kind order by s.collection_kind) kinds
+       from collection_items i
+       join collection_source_items si on si.item_id=i.id
+       join collection_sources s on s.id=si.source_id and s.workspace_id=i.workspace_id
+       where i.workspace_id=$1 and s.collection_kind in ('favorites','likes')
+       group by i.id order by i.last_seen_at desc,i.id limit $2`,
+      [this.workspaceId, Math.min(100, Math.max(1, limit))],
+    )
+    return result.rows.map((row) => ({
+      id: row.id as string,
+      platform: row.platform as string,
+      title: row.title as string,
+      creatorName: row.creator_name as string,
+      sourceUrl: row.source_url as string,
+      kinds: row.kinds as string[],
+    }))
+  }
+
   private async upsertItem(client: PoolClient, sourceId: string, platform: string, item: CollectionBatch['items'][number]) {
     const result = await client.query(
       `insert into collection_items

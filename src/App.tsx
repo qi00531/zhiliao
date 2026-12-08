@@ -31,6 +31,8 @@ import { SourceManagementDrawer } from './sources/SourceManagementDrawer'
 import type { SourceConnectionId } from './sources/types'
 import { officialAccountApi } from './wechat-official/api'
 import type { OfficialAccount, OfficialAccountStatus, OfficialInsight } from './wechat-official/types'
+import { useCollections } from './collections/useCollections'
+import type { CollectionItem, CollectionStatus } from './collections/api'
 
 type View = 'now' | 'knowledge' | 'settings'
 const sourceIcons = { pdf: FileText, image: Image, url: Globe2, text: Menu }
@@ -55,7 +57,7 @@ function EvidenceDrawer({ evidence, onClose, onRelated }: { evidence: EvidenceVi
   </div>
 }
 
-function SettingsView({ frequency, onFrequency, rssSources, wechat, wechatLoading, wechatError, officialStatus, officialAccounts, officialError, onOfficialSelect, onRssUpdate, onRssRun, githubStatus, githubStatusLoading, githubStatusError, onGithubConnect, onGithubDisconnect, loadGithubDetails, busySource, onToggleSource }: {
+function SettingsView({ frequency, onFrequency, rssSources, wechat, wechatLoading, wechatError, officialStatus, officialAccounts, officialError, onOfficialSelect, onRssUpdate, onRssRun, githubStatus, githubStatusLoading, githubStatusError, onGithubConnect, onGithubDisconnect, loadGithubDetails, collectionsStatus, collectionItems, collectionsLoading, collectionsError, busySource, onToggleSource }: {
   frequency: WatchFrequency
   onFrequency: (value: WatchFrequency) => void
   rssSources: RssSourceDto[]
@@ -74,6 +76,10 @@ function SettingsView({ frequency, onFrequency, rssSources, wechat, wechatLoadin
   onGithubConnect: () => void
   onGithubDisconnect: () => void
   loadGithubDetails: () => Promise<GithubStatusValue>
+  collectionsStatus: CollectionStatus | null
+  collectionItems: CollectionItem[]
+  collectionsLoading: boolean
+  collectionsError: string | null
   busySource: SourceConnectionId | null
   onToggleSource: (id: SourceConnectionId, enabled: boolean) => void
 }) {
@@ -87,7 +93,7 @@ function SettingsView({ frequency, onFrequency, rssSources, wechat, wechatLoadin
     official: officialStatus,
     officialError,
     chatgpt: { configured: false },
-    collections: { configured: false },
+    collections: { configured: Boolean(collectionsStatus?.configured) && !collectionsError },
   })
   return <section className="settings-page"><span className="eyebrow">PREFERENCES</span><h1>设置</h1>
     <div className="settings-group"><h2>变化关注</h2><label><span><strong>默认检查频率</strong><small>新关注内容默认使用这个频率</small></span>
@@ -112,6 +118,9 @@ function SettingsView({ frequency, onFrequency, rssSources, wechat, wechatLoadin
       wechatError={wechatError}
       officialAccounts={officialAccounts}
       onOfficialSelect={onOfficialSelect}
+      collectionItems={collectionItems}
+      collectionsLoading={collectionsLoading}
+      collectionsError={collectionsError}
     />
   </section>
 }
@@ -134,6 +143,7 @@ export default function App() {
   const { overview: wechat, loading: wechatLoading, error: wechatError } = useWechatOverview()
   const { insights: githubInsights, error: githubError } = useGithubOverview()
   const official = useOfficialAccounts()
+  const collections = useCollections()
   const [githubStatus, setGithubStatus] = useState<GithubStatusValue | null>(null)
   const [githubStatusLoading, setGithubStatusLoading] = useState(true)
   const [githubStatusError, setGithubStatusError] = useState<string | null>(null)
@@ -306,6 +316,10 @@ export default function App() {
       onGithubConnect={() => { void connectGithub() }}
       onGithubDisconnect={() => { void disconnectGithub() }}
       loadGithubDetails={() => githubApi.status(true)}
+      collectionsStatus={collections.status}
+      collectionItems={collections.items}
+      collectionsLoading={collections.loading}
+      collectionsError={collections.error}
       busySource={busySource}
       onToggleSource={(id, enabled) => { void toggleSource(id, enabled) }}
     />}

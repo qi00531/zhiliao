@@ -48,6 +48,6 @@ export function mapSourceConnections(input: SourceConnectionInput): SourceConnec
     { id: 'wechat-groups', name: '微信群聊', status: wechatStatus, experimental: false, canToggle: false, canManage: true },
     { id: 'wechat-official', name: '微信公众号', status: officialStatus, experimental: false, canToggle: false, canManage: true },
     { id: 'chatgpt', name: 'ChatGPT', status: chatgpt.configured ? 'running' : 'disconnected', experimental: false, canToggle: false, canManage: false },
-    { id: 'collections', name: '收藏与喜欢', status: collections.configured ? 'running' : 'disconnected', experimental: true, canToggle: false, canManage: false },
+    { id: 'collections', name: '收藏与喜欢', status: collections.configured ? 'running' : 'disconnected', experimental: true, canToggle: false, canManage: true },
   ]
 }

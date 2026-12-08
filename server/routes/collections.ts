@@ -18,6 +18,14 @@ const batch = z.object({
 export interface CollectionRouteDependencies { service: CollectionService; installationKey: string }
 
 export async function registerCollectionRoutes(app: FastifyInstance, deps: CollectionRouteDependencies) {
+  app.get('/api/collections/status', async () => deps.service.status())
+
+  app.get('/api/collections/items', async (request, reply) => {
+    const parsed = z.object({ limit: z.coerce.number().int().min(1).max(100).default(50) }).safeParse(request.query)
+    if (!parsed.success) return reply.status(400).send({ error: { code: 'INVALID_LIMIT' } })
+    return { items: await deps.service.listItems(parsed.data.limit) }
+  })
+
   app.post('/api/collections/ingest', async (request, reply) => {
     if (!deps.installationKey || request.headers['x-zhiliao-key'] !== deps.installationKey) {
       return reply.status(401).send({ error: { code: 'INVALID_INSTALLATION_KEY', message: '连接密钥无效' } })

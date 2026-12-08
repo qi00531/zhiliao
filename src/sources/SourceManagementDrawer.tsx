@@ -8,6 +8,8 @@ import { WechatSyncStatus } from '../wechat/WechatSyncStatus'
 import type { OfficialAccount } from '../wechat-official/types'
 import { OfficialAccountSettings } from '../wechat-official/OfficialAccountSettings'
 import type { SourceConnectionId } from './types'
+import type { CollectionItem } from '../collections/api'
+import { CollectionSources } from '../collections/CollectionSources'
 
 const names: Record<SourceConnectionId, string> = {
   rss: 'RSS',
@@ -22,6 +24,7 @@ export function SourceManagementDrawer({
   sourceId, onClose, rssSources, onRssUpdate, onRssRun,
   githubStatus, githubLoading, githubError, onGithubConnect, onGithubDisconnect, loadGithubDetails,
   wechat, wechatLoading, wechatError, officialAccounts, onOfficialSelect,
+  collectionItems, collectionsLoading, collectionsError,
 }: {
   sourceId: SourceConnectionId | null
   onClose: () => void
@@ -39,8 +42,11 @@ export function SourceManagementDrawer({
   wechatError: string | null
   officialAccounts: OfficialAccount[]
   onOfficialSelect: (id: string, selected: boolean) => Promise<void>
+  collectionItems: CollectionItem[]
+  collectionsLoading: boolean
+  collectionsError: string | null
 }) {
-  if (!sourceId || sourceId === 'chatgpt' || sourceId === 'collections') return null
+  if (!sourceId || sourceId === 'chatgpt') return null
   const name = names[sourceId]
   return <div className="drawer-layer">
     <button className="drawer-backdrop" aria-label={`关闭管理 ${name}`} onClick={onClose} />
@@ -60,6 +66,7 @@ export function SourceManagementDrawer({
       />}
       {sourceId === 'wechat-groups' && <WechatSyncStatus overview={wechat} loading={wechatLoading} error={wechatError} />}
       {sourceId === 'wechat-official' && <OfficialAccountSettings accounts={officialAccounts} onSelect={onOfficialSelect} />}
+      {sourceId === 'collections' && <CollectionSources items={collectionItems} loading={collectionsLoading} error={collectionsError} />}
     </aside>
   </div>
 }
