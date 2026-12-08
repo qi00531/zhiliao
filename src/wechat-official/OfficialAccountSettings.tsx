@@ -7,10 +7,6 @@ import type { OfficialAccount, OfficialArticle } from './types'
 export function OfficialAccountSettings({ accounts, onSelect }: {
   accounts: OfficialAccount[]
   onSelect: (id: string, selected: boolean) => Promise<void>
-  // Temporary compatibility with the pre-unification settings layout; removed in Task 4.
-  status?: unknown
-  loading?: boolean
-  error?: string | null
 }) {
   const [query, setQuery] = useState('')
   const [accountId, setAccountId] = useState('')

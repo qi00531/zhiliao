@@ -393,11 +393,6 @@ main { width: min(100% - 40px, 1160px); margin: 0 auto; }
 .wechat-message--notice .signal__kind { color: var(--new); }
 .wechat-message__detail { max-width: 620px; margin: 0; color: #64645c; font-size: 14px; line-height: 1.75; }
 .wechat-source-thread { font-size: 13px; line-height: 1.9; }
-.official-status { border-bottom: 1px solid rgba(52,52,44,.11); }
-.official-status > button { flex: 0 0 auto; padding: 7px 11px; border: 1px solid var(--hairline); border-radius: 3px; }
-.official-status--connected strong { color: #39725d; }
-.official-status--needs_attention strong { color: #9a563f; }
-.official-manager { width: min(94vw, 650px); overflow-y: auto; }
 .official-search { display: flex !important; justify-content: flex-start !important; gap: 9px !important; padding: 10px 12px !important; background: rgba(255,255,255,.3); border: 1px solid var(--hairline) !important; }
 .official-search input { width: 100%; background: transparent; border: 0; outline: 0; font: inherit; }
 .official-account-list { max-height: 245px; overflow-y: auto; margin-top: 12px; border-bottom: 1px solid var(--hairline); }

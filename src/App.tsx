@@ -14,21 +14,21 @@ import { RecentTasks } from './chatgpt/RecentTasks'
 import { chatgptTasksApi } from './chatgpt/api'
 import type { RecentChatTask } from './chatgpt/types'
 import { RssItems } from './rss/RssItems'
-import { RssSourcesSettings } from './rss/RssSourcesSettings'
 import { rssApi } from './rss/api'
 import type { RssItemDto, RssSourceDto } from './rss/types'
 import { useRss } from './rss/useRss'
 import { wechatApi, type WechatInsight, type WechatOverview } from './wechat/api'
 import { WechatMessages } from './wechat/WechatMessages'
-import { WechatSyncStatus } from './wechat/WechatSyncStatus'
 import { useWechatOverview } from './wechat/useWechatOverview'
 import { githubApi, type GithubInsight, type GithubStatus as GithubStatusValue } from './github/api'
 import { GithubInsights } from './github/GithubInsights'
-import { GithubStatus } from './github/GithubStatus'
 import { useGithubOverview } from './github/useGithubOverview'
 import { useOfficialAccounts } from './wechat-official/useOfficialAccounts'
-import { OfficialAccountSettings } from './wechat-official/OfficialAccountSettings'
 import { OfficialAccountInsights } from './wechat-official/OfficialAccountInsights'
+import { SourceConnections } from './sources/SourceConnections'
+import { mapSourceConnections } from './sources/mapConnections'
+import { SourceManagementDrawer } from './sources/SourceManagementDrawer'
+import type { SourceConnectionId } from './sources/types'
 import { officialAccountApi } from './wechat-official/api'
 import type { OfficialAccount, OfficialAccountStatus, OfficialInsight } from './wechat-official/types'
 
@@ -55,7 +55,7 @@ function EvidenceDrawer({ evidence, onClose, onRelated }: { evidence: EvidenceVi
   </div>
 }
 
-function SettingsView({ frequency, onFrequency, rssSources, wechat, wechatLoading, wechatError, officialStatus, officialAccounts, officialLoading, officialError, onOfficialSelect, onRssUpdate, onRssRun, githubStatus, githubStatusLoading, githubStatusError, onGithubConnect, onGithubDisconnect, loadGithubDetails }: {
+function SettingsView({ frequency, onFrequency, rssSources, wechat, wechatLoading, wechatError, officialStatus, officialAccounts, officialError, onOfficialSelect, onRssUpdate, onRssRun, githubStatus, githubStatusLoading, githubStatusError, onGithubConnect, onGithubDisconnect, loadGithubDetails, busySource, onToggleSource }: {
   frequency: WatchFrequency
   onFrequency: (value: WatchFrequency) => void
   rssSources: RssSourceDto[]
@@ -64,7 +64,6 @@ function SettingsView({ frequency, onFrequency, rssSources, wechat, wechatLoadin
   wechatError: string | null
   officialStatus: OfficialAccountStatus | null
   officialAccounts: OfficialAccount[]
-  officialLoading: boolean
   officialError: string | null
   onOfficialSelect: (id: string, selected: boolean) => Promise<void>
   onRssUpdate: (id: string, changes: Partial<Pick<RssSourceDto, 'status' | 'frequency'>>) => Promise<unknown>
@@ -75,22 +74,45 @@ function SettingsView({ frequency, onFrequency, rssSources, wechat, wechatLoadin
   onGithubConnect: () => void
   onGithubDisconnect: () => void
   loadGithubDetails: () => Promise<GithubStatusValue>
+  busySource: SourceConnectionId | null
+  onToggleSource: (id: SourceConnectionId, enabled: boolean) => void
 }) {
+  const [managedSource, setManagedSource] = useState<SourceConnectionId | null>(null)
+  const sources = mapSourceConnections({
+    rssSources,
+    github: githubStatus,
+    githubError: githubStatusError,
+    wechat,
+    wechatError,
+    official: officialStatus,
+    officialError,
+    chatgpt: { configured: false },
+    collections: { configured: false },
+  })
   return <section className="settings-page"><span className="eyebrow">PREFERENCES</span><h1>设置</h1>
     <div className="settings-group"><h2>变化关注</h2><label><span><strong>默认检查频率</strong><small>新关注内容默认使用这个频率</small></span>
       <select aria-label="默认检查频率" value={frequency} onChange={(event) => onFrequency(event.target.value as WatchFrequency)}>
         <option value="adaptive">自适应</option><option value="immediate">尽快</option><option value="daily">每天</option><option value="weekly">每周</option><option value="manual">仅手动</option>
       </select></label></div>
-    <div className="settings-group"><h2>GitHub</h2><GithubStatus
-      status={githubStatus}
-      loading={githubStatusLoading}
-      error={githubStatusError}
-      onConnect={onGithubConnect}
-      onDisconnect={onGithubDisconnect}
-      loadDetails={loadGithubDetails}
-    /></div>
-    <div className="settings-group"><h2>微信</h2><WechatSyncStatus overview={wechat} loading={wechatLoading} error={wechatError} /><OfficialAccountSettings status={officialStatus} accounts={officialAccounts} loading={officialLoading} error={officialError} onSelect={onOfficialSelect} /></div>
-    <RssSourcesSettings sources={rssSources} onUpdate={onRssUpdate} onRun={onRssRun} />
+    <SourceConnections sources={sources} busyId={busySource} onToggle={onToggleSource} onManage={setManagedSource} />
+    <SourceManagementDrawer
+      sourceId={managedSource}
+      onClose={() => setManagedSource(null)}
+      rssSources={rssSources}
+      onRssUpdate={onRssUpdate}
+      onRssRun={onRssRun}
+      githubStatus={githubStatus}
+      githubLoading={githubStatusLoading}
+      githubError={githubStatusError}
+      onGithubConnect={onGithubConnect}
+      onGithubDisconnect={onGithubDisconnect}
+      loadGithubDetails={loadGithubDetails}
+      wechat={wechat}
+      wechatLoading={wechatLoading}
+      wechatError={wechatError}
+      officialAccounts={officialAccounts}
+      onOfficialSelect={onOfficialSelect}
+    />
   </section>
 }
 
@@ -115,6 +137,7 @@ export default function App() {
   const [githubStatus, setGithubStatus] = useState<GithubStatusValue | null>(null)
   const [githubStatusLoading, setGithubStatusLoading] = useState(true)
   const [githubStatusError, setGithubStatusError] = useState<string | null>(null)
+  const [busySource, setBusySource] = useState<SourceConnectionId | null>(null)
 
   useEffect(() => {
     void loadRss(); void loadKnowledge(); void goalsApi.list().then(setGoals).catch(() => {})
@@ -155,6 +178,20 @@ export default function App() {
   }, [])
 
   const flash = (text: string) => { setNotice(text); window.setTimeout(() => setNotice(''), 2200) }
+  const toggleSource = async (id: SourceConnectionId, enabled: boolean) => {
+    if (id !== 'rss') return
+    setBusySource(id)
+    try {
+      await Promise.all(rssSources.map((source) => updateSource(source.id, {
+        status: enabled ? 'active' : 'paused',
+      })))
+    } catch {
+      await loadRss()
+      flash('暂时无法更新 RSS')
+    } finally {
+      setBusySource(null)
+    }
+  }
   const openRssEvidence = async (item: RssItemDto) => {
     const detail = await rssApi.getItem(item.id).catch(() => null)
     const source = detail?.evidence[0]
@@ -262,13 +299,15 @@ export default function App() {
     </section><KnownBoard items={knownItems} onSource={(item) => { void openRssEvidence(item) }} /></div></>}
     {view === 'knowledge' && <KnowledgeView topics={topics} chatSuggestions={chatSuggestions} selected={selected} onSelect={(id) => { void selectKnowledge(id) }} onEvidence={openKnowledgeEvidence} onLink={(id, relatedId) => { void linkTopics(id, relatedId).catch((reason) => flash(reason instanceof Error ? reason.message : '暂时无法关联')) }} onConfirmChat={(snapshotId) => { void confirmKnowledge(snapshotId).then(() => flash('已保存到知识库')).catch((reason) => flash(reason instanceof Error ? reason.message : '暂时无法保存')) }} />}
     {view === 'settings' && <SettingsView frequency={frequency} onFrequency={setFrequency} rssSources={rssSources} wechat={wechat} wechatLoading={wechatLoading} wechatError={wechatError} onRssUpdate={updateSource} onRssRun={runSource}
-      officialStatus={official.status} officialAccounts={official.accounts} officialLoading={official.loading} officialError={official.error} onOfficialSelect={official.setSelected}
+      officialStatus={official.status} officialAccounts={official.accounts} officialError={official.error} onOfficialSelect={official.setSelected}
       githubStatus={githubStatus}
       githubStatusLoading={githubStatusLoading}
       githubStatusError={githubStatusError}
       onGithubConnect={() => { void connectGithub() }}
       onGithubDisconnect={() => { void disconnectGithub() }}
       loadGithubDetails={() => githubApi.status(true)}
+      busySource={busySource}
+      onToggleSource={(id, enabled) => { void toggleSource(id, enabled) }}
     />}
   </main>
   <button className="quick-capture-trigger" aria-label="快速接入" onClick={() => setIntakeOpen(true)}><Plus size={18} /><span>快速接入</span><kbd>⌘ K</kbd></button>

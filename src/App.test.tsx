@@ -1,16 +1,32 @@
-import { act, render, screen, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App'
 
 const topic = { id: 'topic-1', title: '信息变化检测', summary: '稳定正文与内容哈希用于识别真正变化。', primaryCategory: '信息管理', sourceCount: 1 }
 
-function server(items: unknown[] = [], initialTopics: unknown[] = [], chatTasks: unknown[] = [], wechatInsights: unknown[] = [], wechatRun: unknown = null, wechatSources: unknown[] = [], githubInsights: unknown[] = [], githubDetail: unknown = null) {
+function server(items: unknown[] = [], initialTopics: unknown[] = [], chatTasks: unknown[] = [], wechatInsights: unknown[] = [], wechatRun: unknown = null, wechatSources: unknown[] = [], githubInsights: unknown[] = [], githubDetail: unknown = null, rssSources: Array<Record<string, unknown> & { id: string }> = [], failingRssIds: string[] = []) {
   let topics = [...initialTopics]
+  let sources = [...rssSources]
+  const patchBodies: Array<[string, Record<string, unknown>]> = []
   const request = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input)
-    if (url === '/api/rss/sources') return Response.json({ sources: [] })
+    if (url === '/api/rss/sources' && (!init?.method || init.method === 'GET')) return Response.json({ sources })
+    if (url.startsWith('/api/rss/sources/') && init?.method === 'PATCH') {
+      const id = decodeURIComponent(url.split('/').pop() ?? '')
+      const changes = JSON.parse(String(init.body)) as Record<string, unknown>
+      patchBodies.push([id, changes])
+      if (failingRssIds.includes(id)) {
+        return Response.json({ error: { code: 'RSS_UPDATE_FAILED' } }, { status: 500 })
+      }
+      sources = sources.map((source) => source.id === id ? { ...source, ...changes } : source)
+      return Response.json(sources.find((source) => source.id === id))
+    }
     if (url === '/api/rss/items') return Response.json({ items })
+    if (url === '/api/wechat/official-accounts/status') return Response.json({ status: 'connected', selectedCount: 1, lastSuccessAt: null, frequency: 'immediate' })
+    if (url === '/api/wechat/official-accounts') return Response.json({ accounts: [] })
+    if (url === '/api/wechat/official-accounts/insights') return Response.json({ insights: [] })
+    if (url.startsWith('/api/wechat/official-accounts/articles')) return Response.json({ articles: [], nextCursor: null })
     if (url === '/api/goals' && (!init?.method || init.method === 'GET')) return Response.json({ goals: [] })
     if (url === '/api/goals' && init?.method === 'POST') return Response.json({ id: 'goal-1', title: JSON.parse(String(init.body)).title, status: 'active' }, { status: 201 })
     if (url === '/api/knowledge/topics' && (!init?.method || init.method === 'GET')) return Response.json({ topics })
@@ -34,7 +50,7 @@ function server(items: unknown[] = [], initialTopics: unknown[] = [], chatTasks:
     return Response.json({ error: { code: 'NOT_FOUND', message: '不存在' } }, { status: 404 })
   })
   vi.stubGlobal('fetch', request)
-  return request
+  return Object.assign(request, { patchBodies })
 }
 
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); localStorage.clear() })
@@ -140,7 +156,10 @@ describe('知了真实数据界面', () => {
     expect(request).toHaveBeenCalledWith('/api/wechat/insights/i1')
     await user.click(screen.getByRole('button', { name: '关闭' }))
     await user.click(screen.getByRole('button', { name: '设置' }))
-    expect(screen.getByText('微信本地同步已连接')).toBeVisible()
+    const wechatRow = screen.getByTestId('source-connection-wechat-groups')
+    expect(within(wechatRow).getByText('运行中')).toBeVisible()
+    await user.click(within(wechatRow).getByRole('button', { name: '管理 微信群聊' }))
+    expect(await screen.findByText('微信本地同步已连接')).toBeVisible()
   })
 
   it('labels an imported plaintext snapshot without claiming live WeChat monitoring', async () => {
@@ -148,6 +167,7 @@ describe('知了真实数据界面', () => {
     const user = userEvent.setup()
     render(<App />)
     await user.click(screen.getByRole('button', { name: '设置' }))
+    await user.click(within(screen.getByTestId('source-connection-wechat-groups')).getByRole('button', { name: '管理 微信群聊' }))
     expect(await screen.findByText('微信明文快照已接入')).toBeVisible()
     expect(screen.getByText('新消息依赖外部更新快照')).toBeVisible()
   })
@@ -163,6 +183,9 @@ describe('知了真实数据界面', () => {
 
     await user.click(screen.getByRole('button', { name: '设置' }))
 
+    const wechatRow = screen.getByTestId('source-connection-wechat-groups')
+    expect(await within(wechatRow).findByText('需要处理')).toBeVisible()
+    await user.click(within(wechatRow).getByRole('button', { name: '管理 微信群聊' }))
     expect(await screen.findByText('微信同步服务未连接')).toBeVisible()
     expect(screen.getByText('请同时启动知了前端与后端服务')).toBeVisible()
   })
@@ -230,10 +253,89 @@ describe('知了真实数据界面', () => {
 
     await user.click(screen.getByRole('button', { name: '关闭' }))
     await user.click(screen.getByRole('button', { name: '设置' }))
+    const githubRow = screen.getByTestId('source-connection-github')
+    expect(within(githubRow).getByText('运行中')).toBeVisible()
+    await user.click(within(githubRow).getByRole('button', { name: '管理 GitHub' }))
     expect(await screen.findByText('GitHub 已连接')).toBeVisible()
     expect(screen.getByText('已授权仓库 1')).toBeVisible()
     expect(screen.getByRole('link', { name: '管理授权仓库' })).toBeVisible()
     expect(screen.getByRole('button', { name: '断开连接' })).toBeVisible()
     expect(screen.queryByText('最近 Webhook')).not.toBeInTheDocument()
+  })
+
+  it('shows six source connections with only concise states and actions', async () => {
+    server()
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: '设置' }))
+    expect(screen.getAllByTestId('source-connection')).toHaveLength(6)
+    for (const name of ['RSS', 'GitHub', '微信群聊', '微信公众号', 'ChatGPT', '收藏与喜欢']) {
+      expect(screen.getByText(name)).toBeVisible()
+    }
+
+    const list = screen.getByRole('region', { name: '信源连接' })
+    expect(within(list).queryByText(/最近更新|最近运行|已授权仓库|个公众号|尽快|WAL|游标/)).not.toBeInTheDocument()
+    expect(screen.getAllByText('实验性')).toHaveLength(1)
+    expect(within(screen.getByTestId('source-connection-collections')).getByText('实验性')).toBeVisible()
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument()
+  })
+
+  it('pauses every RSS feed through the real bulk switch', async () => {
+    const feeds = [
+      { id: 'feed-a', title: 'Feed A', url: 'https://a.test/feed', status: 'active', frequency: 'adaptive' },
+      { id: 'feed-b', title: 'Feed B', url: 'https://b.test/feed', status: 'active', frequency: 'adaptive' },
+    ]
+    const request = server([], [], [], [], null, [], [], null, feeds)
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: '设置' }))
+    const toggle = await screen.findByRole('switch', { name: '暂停 RSS' })
+    expect(screen.getAllByRole('switch')).toHaveLength(1)
+    await user.click(toggle)
+
+    expect(request.patchBodies).toEqual([
+      ['feed-a', { status: 'paused' }],
+      ['feed-b', { status: 'paused' }],
+    ])
+    await waitFor(() => expect(screen.getByTestId('source-connection-rss')).toHaveTextContent('已暂停'))
+  })
+
+  it('reloads server truth and reports a failure when an RSS pause rejects', async () => {
+    const feeds = [
+      { id: 'feed-a', title: 'Feed A', url: 'https://a.test/feed', status: 'active', frequency: 'adaptive' },
+      { id: 'feed-b', title: 'Feed B', url: 'https://b.test/feed', status: 'active', frequency: 'adaptive' },
+    ]
+    const fallback = server([], [], [], [], null, [], [], null, feeds, ['feed-b'])
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: '设置' }))
+    await user.click(await screen.findByRole('switch', { name: '暂停 RSS' }))
+
+    expect(fallback.patchBodies).toEqual([
+      ['feed-a', { status: 'paused' }],
+      ['feed-b', { status: 'paused' }],
+    ])
+    expect(await screen.findByText('暂时无法更新 RSS')).toBeVisible()
+    const reloads = fallback.mock.calls.filter(([input, init]) =>
+      String(input) === '/api/rss/sources' && (!init?.method || init.method === 'GET'))
+    expect(reloads.length).toBeGreaterThanOrEqual(2)
+    await waitFor(() => expect(screen.getByTestId('source-connection-rss')).toHaveTextContent('运行中'))
+  })
+
+  it('opens and closes a source manager without leaving the overview', async () => {
+    server()
+    const user = userEvent.setup()
+    render(<App />)
+
+    await user.click(screen.getByRole('button', { name: '设置' }))
+    await user.click(within(screen.getByTestId('source-connection-github')).getByRole('button', { name: '管理 GitHub' }))
+    expect(screen.getByRole('dialog', { name: '管理 GitHub' })).toBeVisible()
+
+    await user.click(screen.getByRole('button', { name: '关闭' }))
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    expect(screen.getAllByTestId('source-connection')).toHaveLength(6)
   })
 })

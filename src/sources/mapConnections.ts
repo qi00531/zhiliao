@@ -43,7 +43,7 @@ export function mapSourceConnections(input: SourceConnectionInput): SourceConnec
         : official.status === 'connected' ? 'running' : 'disconnected'
 
   return [
-    { id: 'rss', name: 'RSS', status: rssStatus, experimental: false, canToggle: true, canManage: true },
+    { id: 'rss', name: 'RSS', status: rssStatus, experimental: false, canToggle: rssSources.length > 0, canManage: true },
     { id: 'github', name: 'GitHub', status: githubStatus, experimental: false, canToggle: false, canManage: true },
     { id: 'wechat-groups', name: '微信群聊', status: wechatStatus, experimental: false, canToggle: false, canManage: true },
     { id: 'wechat-official', name: '微信公众号', status: officialStatus, experimental: false, canToggle: false, canManage: true },
