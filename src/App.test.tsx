@@ -61,12 +61,34 @@ function server(items: unknown[] = [], initialTopics: unknown[] = [], chatTasks:
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); localStorage.clear() })
 
 describe('知了真实数据界面', () => {
-  it('starts with a quiet real-data empty state and no poster demo', async () => {
+  it('shows labelled samples when all real streams are empty', async () => {
     server()
     render(<App />)
-    expect(await screen.findByText('暂时没有新信息')).toBeVisible()
-    expect(screen.queryByText('完成黑客松海报')).not.toBeInTheDocument()
-    expect(screen.queryByText('13:45 前完成组队确认')).not.toBeInTheDocument()
+    expect(await screen.findByRole('region', { name: '示例内容' })).toBeVisible()
+  })
+
+  it('hides samples when a real task exists', async () => {
+    server([], [], [{
+      id: 'task-1', title: '真实任务', status: 'suggested', conversationTitle: '真实对话',
+      sourceUrl: null, locator: 'ChatGPT · 真实对话', excerpt: '真实任务原文',
+      createdAt: '2026-12-09T09:00:00.000Z',
+    }])
+    render(<App />)
+
+    expect(await screen.findByText('真实任务')).toBeVisible()
+    expect(screen.queryByRole('region', { name: '示例内容' })).not.toBeInTheDocument()
+  })
+
+  it('shows a source error instead of samples when loading fails', async () => {
+    const fallback = server()
+    vi.stubGlobal('fetch', vi.fn((input: string | URL | Request, init?: RequestInit) =>
+      String(input) === '/api/github/overview'
+        ? Promise.reject(new Error('offline'))
+        : fallback(input, init)))
+    render(<App />)
+
+    expect(await screen.findByText('GitHub 服务未连接')).toBeVisible()
+    expect(screen.queryByRole('region', { name: '示例内容' })).not.toBeInTheDocument()
   })
 
   it('opens the same intake drawer from both global entries', async () => {

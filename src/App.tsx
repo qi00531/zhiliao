@@ -33,6 +33,7 @@ import { officialAccountApi } from './wechat-official/api'
 import type { OfficialAccount, OfficialAccountStatus, OfficialInsight } from './wechat-official/types'
 import { useCollections } from './collections/useCollections'
 import type { CollectionItem, CollectionStatus } from './collections/api'
+import { HomepageSamples } from './home/HomepageSamples'
 
 type View = 'now' | 'knowledge' | 'settings'
 const sourceIcons = { pdf: FileText, image: Image, url: Globe2, text: Menu }
@@ -138,7 +139,7 @@ export default function App() {
     try { const saved = JSON.parse(localStorage.getItem('zhiliao-known-items') || '[]'); return Array.isArray(saved) ? saved : [] }
     catch { return [] }
   })
-  const { sources: rssSources, items: rssItems, load: loadRss, updateSource, runSource } = useRss()
+  const { sources: rssSources, items: rssItems, error: rssError, load: loadRss, updateSource, runSource } = useRss()
   const { topics, chatSuggestions, selected, load: loadKnowledge, select: selectKnowledge, confirm: confirmKnowledge, linkTopics } = useKnowledge()
   const { overview: wechat, loading: wechatLoading, error: wechatError } = useWechatOverview()
   const { insights: githubInsights, error: githubError } = useGithubOverview()
@@ -292,6 +293,9 @@ export default function App() {
     return next
   })
   const visibleRssItems = rssItems.filter((item) => !knownItems.some((known) => known.id === item.id))
+  const realItemCount = visibleRssItems.length + recentTasks.length + (wechat?.insights.length ?? 0) + githubInsights.length + official.insights.length
+  const sourceError = rssError || wechatError || githubError || official.error
+  const showSamples = realItemCount === 0 && !sourceError
   const currentGoal = goals.find((goal) => goal.id === selectedGoalId && goal.status === 'active') ?? goals.find((goal) => goal.status === 'active') ?? null
   const selectGoal = (id: string) => { setSelectedGoalId(id); try { localStorage.setItem('zhiliao-selected-goal', id) } catch { /* Storage may be unavailable. */ } }
   const createGoal = async (title: string) => {
@@ -304,8 +308,8 @@ export default function App() {
     <nav className="main-nav" aria-label="主导航"><button className={view === 'now' ? 'active' : ''} onClick={() => setView('now')}>现在</button><button className={view === 'knowledge' ? 'active' : ''} onClick={() => { setView('knowledge'); void selectKnowledge(null); void loadKnowledge() }}>知识库</button></nav>
     <div className="topbar__actions"><button className="quiet-button settings-button" aria-label="设置" onClick={() => setView('settings')}><Settings size={17} /></button><button className="import-button" aria-label="导入新信息" onClick={() => setIntakeOpen(true)}><Inbox size={17} /><span>导入新信息</span></button></div>
   </header><main id="top">
-    {view === 'now' && <><GoalBar goals={goals} current={currentGoal} onSelect={selectGoal} onCreate={createGoal} /><GoalChain goal={currentGoal} /><div className="attention-grid"><section className="briefing briefing--real"><div className="section-heading"><div><span className="eyebrow">NOW · {visibleRssItems.length + recentTasks.length + (wechat?.insights.length ?? 0) + githubInsights.length + official.insights.length}</span><h1>现在值得你注意</h1></div></div>
-      <div className="signal-list"><RecentTasks tasks={recentTasks} onUpdate={(id, action) => { void updateRecentTask(id, action) }} onSource={(task) => setEvidence({ title: task.conversationTitle, kind: 'text', preview: task.title, excerpt: task.excerpt, locator: task.locator, url: task.sourceUrl })} /><WechatMessages insights={wechat?.insights ?? []} onSource={(insight) => { void openWechatInsight(insight) }} /><GithubInsights insights={githubInsights} onSource={(insight) => { void openGithubInsight(insight) }} /><OfficialAccountInsights insights={official.insights} onSource={(insight) => { void openOfficialInsight(insight) }} />{visibleRssItems.length > 0 ? <RssItems items={visibleRssItems} onEvidence={(item) => { void openRssEvidence(item) }} onSaveKnowledge={saveKnowledge} onAcknowledge={acknowledge} /> : recentTasks.length === 0 && !wechat?.insights.length && githubInsights.length === 0 && official.insights.length === 0 && <div className={`empty-briefing${wechatError || githubError ? ' empty-briefing--warning' : ''}`}><strong>{wechatError || githubError || '暂时没有新信息'}</strong><span>{wechatError || githubError ? '请同时启动知了前端与后端服务。' : '接入信源后，重要更新会出现在这里。'}</span></div>}</div>
+    {view === 'now' && <><GoalBar goals={goals} current={currentGoal} onSelect={selectGoal} onCreate={createGoal} /><GoalChain goal={currentGoal} /><div className="attention-grid"><section className="briefing briefing--real"><div className="section-heading"><div><span className="eyebrow">NOW · {realItemCount}</span><h1>现在值得你注意</h1></div></div>
+      <div className="signal-list"><RecentTasks tasks={recentTasks} onUpdate={(id, action) => { void updateRecentTask(id, action) }} onSource={(task) => setEvidence({ title: task.conversationTitle, kind: 'text', preview: task.title, excerpt: task.excerpt, locator: task.locator, url: task.sourceUrl })} /><WechatMessages insights={wechat?.insights ?? []} onSource={(insight) => { void openWechatInsight(insight) }} /><GithubInsights insights={githubInsights} onSource={(insight) => { void openGithubInsight(insight) }} /><OfficialAccountInsights insights={official.insights} onSource={(insight) => { void openOfficialInsight(insight) }} />{visibleRssItems.length > 0 && <RssItems items={visibleRssItems} onEvidence={(item) => { void openRssEvidence(item) }} onSaveKnowledge={saveKnowledge} onAcknowledge={acknowledge} />}{showSamples && <HomepageSamples />}{realItemCount === 0 && sourceError && <div className="empty-briefing empty-briefing--warning"><strong>{sourceError}</strong><span>请同时启动知了前端与后端服务。</span></div>}</div>
     </section><KnownBoard items={knownItems} onSource={(item) => { void openRssEvidence(item) }} /></div></>}
     {view === 'knowledge' && <KnowledgeView topics={topics} chatSuggestions={chatSuggestions} selected={selected} onSelect={(id) => { void selectKnowledge(id) }} onEvidence={openKnowledgeEvidence} onLink={(id, relatedId) => { void linkTopics(id, relatedId).catch((reason) => flash(reason instanceof Error ? reason.message : '暂时无法关联')) }} onConfirmChat={(snapshotId) => { void confirmKnowledge(snapshotId).then(() => flash('已保存到知识库')).catch((reason) => flash(reason instanceof Error ? reason.message : '暂时无法保存')) }} />}
     {view === 'settings' && <SettingsView frequency={frequency} onFrequency={setFrequency} rssSources={rssSources} wechat={wechat} wechatLoading={wechatLoading} wechatError={wechatError} onRssUpdate={updateSource} onRssRun={runSource}
