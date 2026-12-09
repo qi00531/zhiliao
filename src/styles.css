@@ -279,6 +279,11 @@ main { width: min(100% - 40px, 1160px); margin: 0 auto; }
 .empty-briefing strong, .knowledge-empty strong { color: var(--ink); font-family: var(--serif); font-size: 18px; font-weight: 500; }
 .empty-briefing span, .knowledge-empty span { font-size: 13px; }
 .empty-briefing--warning strong { color: #9a563f; }
+.homepage-samples { border-top: 0; }
+.homepage-samples__header { display: flex; align-items: center; justify-content: space-between; padding: 12px 0; color: var(--muted); border-bottom: 1px solid var(--hairline); font-size: 11px; }
+.homepage-samples__header span { padding: 3px 7px; color: #7b6840; background: rgba(138,106,59,.08); border: 1px solid rgba(138,106,59,.24); border-radius: 2px; letter-spacing: .08em; }
+.homepage-samples__header small { font-size: 10px; }
+.homepage-samples__note { max-width: 620px; margin: 0; color: #64645c; font-size: 14px; line-height: 1.75; }
 .knowledge-sources { margin-top: 28px; border-top: 1px solid var(--line); }
 .knowledge-sources > summary { padding: 14px 0; color: var(--muted); font-size: 12px; cursor: pointer; list-style: none; }
 .knowledge-sources > summary::-webkit-details-marker { display: none; }
