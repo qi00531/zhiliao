@@ -1,3 +1,4 @@
+import { Socket } from 'node:net'
 import { PGlite } from '@electric-sql/pglite'
 import { PGLiteSocketServer } from '@electric-sql/pglite-socket'
 import { Pool } from 'pg'
@@ -10,10 +11,16 @@ import { readConfig } from '../server/config'
 
 export async function startBackend(profile) {
   const db = await PGlite.create(join(profile, 'database'))
-  const dir = await mkdtemp(join(tmpdir(), 'zh-'))
-  const socket = new PGLiteSocketServer({ db, path: join(dir, '.s.PGSQL.5432') })
+  const dir = process.platform === 'win32' ? null : await mkdtemp(join(tmpdir(), 'zh-'))
+  const path = dir ? join(dir, '.s.PGSQL.5432') : '\\\\.\\pipe\\zhiliao-' + randomUUID()
+  const socket = new PGLiteSocketServer({ db, path })
+  // pg only recognizes Unix socket directories. Route its connect call to the Windows pipe.
+  class PipeSocket extends Socket {
+    connect() { return super.connect(path) }
+  }
   const pool = new Pool({
-    host: dir, port: 5432, user: 'postgres', database: 'postgres',
+    ...(dir ? { host: dir, port: 5432 } : { stream: () => new PipeSocket() }),
+    user: 'postgres', database: 'postgres',
     max: 1, idleTimeoutMillis: 0, ssl: false,
   })
   let api
@@ -24,7 +31,7 @@ export async function startBackend(profile) {
     } finally {
       await socket.stop()
       await db.close()
-      await rm(dir, { recursive: true, force: true })
+      if (dir) await rm(dir, { recursive: true, force: true })
     }
   }
   try {

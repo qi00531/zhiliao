@@ -3,7 +3,7 @@ const { join } = require('node:path')
 const { pathToFileURL } = require('node:url')
 
 app.setName('知了')
-app.setPath('userData', join(app.getPath('appData'), 'Zhiliao'))
+app.setPath('userData', app.commandLine.getSwitchValue('user-data-dir') || join(app.getPath('appData'), 'Zhiliao'))
 let backend
 let startup
 let quitting = false
@@ -15,6 +15,15 @@ protocol.registerSchemesAsPrivileged([{
 async function handleRequest(request) {
   const { host, pathname, search } = new URL(request.url)
   if (host !== 'app') return new Response(null, { status: 403 })
+  if (pathname === '/startup' || !backend) {
+    return new Response(`<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+      <title>知了 · 正在启动</title>
+      <style>body{margin:0;background:#f3f0e8;color:#343831;font:16px system-ui;
+        display:grid;place-content:center;height:100vh;text-align:center}
+        h1{font-size:28px;letter-spacing:.12em;margin:0}p{color:#63695f}</style>
+      <h1>知了</h1><p>正在打开本地资料库，首次启动可能需要一点时间。</p></html>`,
+      { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } })
+  }
   if (pathname.startsWith('/api/')) {
     const result = await backend.api.inject({
       method: request.method, url: pathname + search,
@@ -52,16 +61,17 @@ async function createWindow() {
     event.preventDefault()
     openExternal(url)
   })
-  await win.loadURL('zhiliao://app/')
+  await win.loadURL(backend ? 'zhiliao://app/' : 'zhiliao://app/startup')
+  return win
 }
 
 async function start() {
-  const { startBackend } = await import('../release/runtime/backend.mjs')
-  backend = await startBackend(app.getPath('userData'))
-  if (quitting) return
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, respond) => respond(false))
   protocol.handle('zhiliao', handleRequest)
-  await createWindow()
+  const win = await createWindow()
+  const { startBackend } = await import('../release/runtime/backend.mjs')
+  backend = await startBackend(app.getPath('userData'))
+  if (!quitting && !win.isDestroyed()) await win.loadURL('zhiliao://app/')
 }
 
 if (!app.requestSingleInstanceLock()) {

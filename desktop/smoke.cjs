@@ -4,7 +4,8 @@ const assert = require('node:assert/strict')
 app.setPath('appData', process.env.ZH_TEST_PROFILE)
 setTimeout(() => app.exit(1), 30000)
 app.once('browser-window-created', (_event, win) => {
-  win.webContents.once('did-finish-load', async () => {
+  win.webContents.on('did-finish-load', async () => {
+    if (win.webContents.getURL() !== 'zhiliao://app/') return
     try {
       const run = code => win.webContents.executeJavaScript(code)
       assert.ok(await run("document.querySelector('#root').innerText.length > 0"))
