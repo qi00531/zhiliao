@@ -23,7 +23,10 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint .",
-    "dev:setup": "tsx scripts/dev-setup.ts"
+    "dev:setup": "tsx scripts/dev-setup.ts",
+    "desktop": "npm run build && node desktop/start.mjs",
+    "desktop:pack": "npm run build && node desktop/package.mjs",
+    "desktop:smoke": "npm run build && node desktop/start.mjs desktop/smoke.cjs"
   },
   "dependencies": {
     "@fastify/multipart": "^10.1.4",
@@ -45,6 +48,7 @@
     "zod": "^4.6.5"
   },
   "devDependencies": {
+    "@electron/packager": "^20.3.1",
     "@eslint/js": "latest",
     "@testing-library/jest-dom": "latest",
     "@testing-library/react": "latest",
@@ -54,6 +58,7 @@
     "@types/react": "latest",
     "@types/react-dom": "latest",
     "concurrently": "^10.0.5",
+    "electron": "^45.8.2",
     "eslint": "latest",
     "eslint-plugin-react-hooks": "latest",
     "eslint-plugin-react-refresh": "latest",
@@ -62,5 +67,6 @@
     "tsx": "^4.23.15",
     "typescript-eslint": "^8.71.0",
     "vitest": "latest"
-  }
+  },
+  "main": "desktop/main.cjs"
 }
