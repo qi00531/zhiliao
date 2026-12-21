@@ -14,6 +14,7 @@ const dir = await mkdtemp(join(tmpdir(), 'zhiliao-'))
 try {
   await mkdir(join(dir, 'desktop'))
   await cp(main, join(dir, main))
+  await cp('desktop/settings.cjs', join(dir, 'desktop/settings.cjs'))
   await cp('dist', join(dir, 'dist'), { recursive: true })
   await cp('release/runtime', join(dir, 'release/runtime'), { recursive: true })
   const lock = require('../package-lock.json')

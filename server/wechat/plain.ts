@@ -35,7 +35,7 @@ function authorizedSessionId(databasePath: string, groupName: string, configured
   }
 }
 
-async function stablePlainCopy(source: string, directory: string) {
+export async function stablePlainCopy(source: string, directory: string) {
   const destination = join(directory, basename(source))
   for (let attempt = 0; attempt < 3; attempt++) {
     const before = await stat(source)

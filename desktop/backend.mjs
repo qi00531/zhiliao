@@ -1,3 +1,4 @@
+import { listenForCollections, watchSnapshots } from './sources.mjs'
 import { Socket } from 'node:net'
 import { PGlite } from '@electric-sql/pglite'
 import { PGLiteSocketServer } from '@electric-sql/pglite-socket'
@@ -9,7 +10,7 @@ import { join } from 'node:path'
 import { initializeApp } from '../server/bootstrap'
 import { readConfig } from '../server/config'
 
-export async function startBackend(profile) {
+export async function startBackend(profile, settings = {}, port = 8787) {
   const db = await PGlite.create(join(profile, 'database'))
   const dir = process.platform === 'win32' ? null : await mkdtemp(join(tmpdir(), 'zh-'))
   const path = dir ? join(dir, '.s.PGSQL.5432') : '\\\\.\\pipe\\zhiliao-' + randomUUID()
@@ -23,9 +24,11 @@ export async function startBackend(profile) {
     user: 'postgres', database: 'postgres',
     max: 1, idleTimeoutMillis: 0, ssl: false,
   })
-  let api
+  let bridge, snapshots, api
   async function close() {
     try {
+      await bridge?.close()
+      await snapshots?.stop()
       if (api) await api.close()
       else await pool.end()
     } finally {
@@ -36,10 +39,21 @@ export async function startBackend(profile) {
   }
   try {
     await socket.start()
-    const config = readConfig({ DATABASE_URL: 'embedded', COLLECTION_INGEST_KEY: randomUUID() })
-    api = await initializeApp(config, pool, false)
+    const config = readConfig({
+      DATABASE_URL: 'embedded', COLLECTION_INGEST_KEY: settings.COLLECTION_INGEST_KEY || randomUUID(),
+      ...(settings.enableAI && { AI_BASE_URL: settings.AI_BASE_URL, AI_MODEL: settings.AI_MODEL, AI_API_KEY: settings.AI_API_KEY }),
+    })
+    api = await initializeApp(config, pool, false, Boolean(config.ai))
     await api.ready()
-    return { api, close }
+    if (settings.COLLECTION_INGEST_KEY) {
+      try {
+        bridge = await listenForCollections(api, config.collectionIngestKey, port)
+      } catch (error) {
+        if (error.code !== 'EADDRINUSE') throw error
+      }
+    }
+    snapshots = watchSnapshots(pool, settings)
+    return { api, close, snapshots, address: bridge?.server.address() }
   } catch (error) {
     await close()
     throw error

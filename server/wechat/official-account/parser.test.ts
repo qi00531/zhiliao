@@ -36,6 +36,12 @@ describe('decodeOfficialAccountPayload', () => {
     expect(JSON.stringify(result)).not.toContain('cover')
   })
 
+  it('reads SQLite BLOBs without converting compressed bytes to text', () => {
+    const messageContent = new Uint8Array(zstdCompressSync(Buffer.from(twoArticles)))
+    expect(decodeOfficialAccountPayload({ ...input(twoArticles), messageContent }))
+      .toEqual(decodeOfficialAccountPayload(input(twoArticles)))
+  })
+
   it.each(['not-csv', '40,181,999', '1,2,3'])('rejects malformed payload %s', (messageContent) => {
     expect(() => decodeOfficialAccountPayload({ ...input(twoArticles), messageContent })).toThrow()
   })

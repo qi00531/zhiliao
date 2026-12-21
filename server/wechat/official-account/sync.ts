@@ -14,7 +14,7 @@ export type OfficialAccountSyncOutcome = {
   accountsSeen: number
   notificationsSeen: number
   articlesIngested: number
-  decryptMode: 'full' | 'incremental'
+  decryptMode: 'full' | 'incremental' | 'plain_snapshot'
   walFrames: number
   walCommitted: number
 }

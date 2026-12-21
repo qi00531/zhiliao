@@ -50,7 +50,7 @@ function openExternal(url) {
 async function createWindow() {
   const win = new BrowserWindow({
     width: 1360, height: 900, minWidth: 960, minHeight: 640,
-    backgroundColor: '#f3f0e8', autoHideMenuBar: true,
+    backgroundColor: '#f3f0e8', autoHideMenuBar: false,
     webPreferences: { sandbox: true, nodeIntegration: false, contextIsolation: true },
   })
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -70,7 +70,10 @@ async function start() {
   protocol.handle('zhiliao', handleRequest)
   const win = await createWindow()
   const { startBackend } = await import('../release/runtime/backend.mjs')
-  backend = await startBackend(app.getPath('userData'))
+  const sources = require('./settings.cjs')
+  const settings = sources.load()
+  backend = await startBackend(app.getPath('userData'), settings)
+  sources.installMenu(settings, backend)
   if (!quitting && !win.isDestroyed()) await win.loadURL('zhiliao://app/')
 }
 

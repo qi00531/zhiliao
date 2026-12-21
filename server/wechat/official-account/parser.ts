@@ -7,7 +7,11 @@ const MAX_COMPRESSED_BYTES = 4 * 1024 * 1024
 const MAX_DECOMPRESSED_BYTES = 4 * 1024 * 1024
 const MAX_ITEMS = 20
 
-function bytesFromCsv(value: unknown) {
+function payloadBytes(value: unknown) {
+  if (value instanceof Uint8Array) {
+    if (value.byteLength > MAX_COMPRESSED_BYTES) throw new Error('invalid_official_account_payload')
+    return value
+  }
   if (typeof value !== 'string' || !/^\d+(,\d+)+$/.test(value)) throw new Error('invalid_official_account_payload')
   const values = value.split(',').map(Number)
   if (values.length > MAX_COMPRESSED_BYTES || values.some((byte) => !Number.isInteger(byte) || byte < 0 || byte > 255)) {
@@ -38,7 +42,7 @@ export function decodeOfficialAccountPayload(input: {
   sourceLocalId: number
   messageContent: unknown
 }): OfficialAccountNotification {
-  const compressed = bytesFromCsv(input.messageContent)
+  const compressed = payloadBytes(input.messageContent)
   let xml: string
   try {
     const decoded = zstdDecompressSync(compressed, { maxOutputLength: MAX_DECOMPRESSED_BYTES })

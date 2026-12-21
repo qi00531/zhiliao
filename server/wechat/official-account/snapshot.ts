@@ -12,7 +12,7 @@ import { copyWechatSnapshot, resolveWechatOfficialAccountDatabaseSet } from '../
 export interface PreparedOfficialAccountSnapshot {
   contactDatabasePath: string
   bizDatabasePaths: string[]
-  decryptMode: 'full' | 'incremental'
+  decryptMode: 'full' | 'incremental' | 'plain_snapshot'
   walFrames: number
   walCommitted: number
   cleanup(): Promise<void>

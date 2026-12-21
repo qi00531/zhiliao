@@ -28,7 +28,8 @@
     "desktop:pack": "npm run desktop:build && node desktop/package.mjs",
     "desktop:smoke": "npm run desktop:build && node desktop/start.mjs --smoke",
     "desktop:build": "npm run build && node desktop/build.mjs",
-    "desktop:win": "npm run desktop:build && node desktop/package.mjs --win"
+    "desktop:win": "npm run desktop:build && node desktop/package.mjs --win",
+    "desktop:sources": "node desktop/build.mjs && node desktop/check-sources.mjs"
   },
   "dependencies": {
     "@fastify/multipart": "^10.1.4",

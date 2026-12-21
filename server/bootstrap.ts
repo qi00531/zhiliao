@@ -36,7 +36,7 @@ import { createOfficialAccountAnalyzer } from './wechat/official-account/analyze
 import { createOfficialAccountWorker } from './wechat/official-account/worker'
 
 
-export async function initializeApp(config: ReturnType<typeof readConfig>, pool: Pool, serveStatic?: boolean) {
+export async function initializeApp(config: ReturnType<typeof readConfig>, pool: Pool, serveStatic?: boolean, runAnalysis = true) {
   await migrate(pool)
   const repository = new RssRepository(pool)
   const analysisRepository = new AnalysisRepository(pool)
@@ -93,7 +93,7 @@ export async function initializeApp(config: ReturnType<typeof readConfig>, pool:
     serveStatic,
     repository,
     service,
-    analysisWorker,
+    analysisWorker: runAnalysis ? analysisWorker : undefined,
     ai: {
       configured: Boolean(config.ai),
       model: config.ai?.model ?? null,
@@ -114,10 +114,10 @@ export async function initializeApp(config: ReturnType<typeof readConfig>, pool:
     goals,
     chatgptTasks: new ChatgptTasksRepository(pool),
     wechat: { store: wechatStore, insights: wechatContextRepository },
-    wechatContextWorker,
+    wechatContextWorker: runAnalysis ? wechatContextWorker : undefined,
     githubIngestWorker,
     githubContextWorker,
-    wechatOfficialAccountWorker,
+    wechatOfficialAccountWorker: runAnalysis ? wechatOfficialAccountWorker : undefined,
     wechatOfficialAccounts: officialAccountRepository,
     github: {
       relay: githubRelayClient,
