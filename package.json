@@ -24,9 +24,10 @@
     "test:watch": "vitest",
     "lint": "eslint .",
     "dev:setup": "tsx scripts/dev-setup.ts",
-    "desktop": "npm run build && node desktop/start.mjs",
-    "desktop:pack": "npm run build && node desktop/package.mjs",
-    "desktop:smoke": "npm run build && node desktop/start.mjs desktop/smoke.cjs"
+    "desktop": "npm run desktop:build && node desktop/start.mjs",
+    "desktop:pack": "npm run desktop:build && node desktop/package.mjs",
+    "desktop:smoke": "npm run desktop:build && node desktop/start.mjs --smoke",
+    "desktop:build": "npm run build && node desktop/build.mjs"
   },
   "dependencies": {
     "@fastify/multipart": "^10.1.4",
@@ -48,6 +49,8 @@
     "zod": "^4.6.5"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@electric-sql/pglite-socket": "^0.3.4",
     "@electron/packager": "^20.3.1",
     "@eslint/js": "latest",
     "@testing-library/jest-dom": "latest",
@@ -59,6 +62,7 @@
     "@types/react-dom": "latest",
     "concurrently": "^10.0.5",
     "electron": "^45.8.2",
+    "esbuild": "^0.28.2",
     "eslint": "latest",
     "eslint-plugin-react-hooks": "latest",
     "eslint-plugin-react-refresh": "latest",

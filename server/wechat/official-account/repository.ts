@@ -359,7 +359,7 @@ export class OfficialAccountRepository {
   async recoverStaleBatches(now = new Date()) {
     await this.pool.query(
       `update wechat_official_batches set status='retryable',claimed_at=null,updated_at=$2
-       where workspace_id=$1 and status='processing' and claimed_at<$2-interval '10 minutes'`,
+       where workspace_id=$1 and status='processing' and claimed_at<$2::timestamptz-interval '10 minutes'`,
       [this.workspaceId, now],
     )
   }

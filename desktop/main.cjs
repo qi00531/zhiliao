@@ -1,8 +1,12 @@
-const { app, BrowserWindow, net, protocol, session, shell } = require('electron')
+const { app, BrowserWindow, dialog, net, protocol, session, shell } = require('electron')
 const { join } = require('node:path')
 const { pathToFileURL } = require('node:url')
 
 app.setName('知了')
+app.setPath('userData', join(app.getPath('appData'), 'Zhiliao'))
+let backend
+let startup
+let quitting = false
 protocol.registerSchemesAsPrivileged([{
   scheme: 'zhiliao',
   privileges: { standard: true, secure: true, supportFetchAPI: true },
@@ -12,14 +16,15 @@ async function handleRequest(request) {
   const { host, pathname, search } = new URL(request.url)
   if (host !== 'app') return new Response(null, { status: 403 })
   if (pathname.startsWith('/api/')) {
-    try {
-      return await fetch('http://127.0.0.1:8787' + pathname + search, {
-        method: request.method, headers: request.headers, body: request.body,
-        duplex: 'half', redirect: 'error', signal: request.signal,
-      })
-    } catch {
-      return Response.json({ error: '无法连接知了本地服务，请检查 8787 端口后刷新。' }, { status: 503 })
-    }
+    const result = await backend.api.inject({
+      method: request.method, url: pathname + search,
+      headers: Object.fromEntries(request.headers),
+      payload: request.body ? Buffer.from(await request.arrayBuffer()) : undefined,
+    })
+    const empty = [204, 205, 304].includes(result.statusCode) || request.method === 'HEAD'
+    return new Response(empty ? null : result.rawPayload, {
+      status: result.statusCode, headers: result.headers,
+    })
   }
 
   const file = pathname === '/' ? 'index.html' : pathname.slice(1)
@@ -50,17 +55,47 @@ async function createWindow() {
   await win.loadURL('zhiliao://app/')
 }
 
-app.whenReady().then(() => {
+async function start() {
+  const { startBackend } = await import('../release/runtime/backend.mjs')
+  backend = await startBackend(app.getPath('userData'))
+  if (quitting) return
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, respond) => respond(false))
   protocol.handle('zhiliao', handleRequest)
-  app.on('activate', () => {
-    if (!BrowserWindow.getAllWindows().length) void createWindow()
+  await createWindow()
+}
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit()
+} else {
+  app.on('second-instance', () => {
+    const win = BrowserWindow.getAllWindows()[0]
+    if (win?.isMinimized()) win.restore()
+    win?.focus()
   })
-  return createWindow()
-}).catch(error => {
-  console.error(error)
-  app.exit(1)
-})
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit()
-})
+  app.on('activate', () => {
+    if (backend && !quitting && !BrowserWindow.getAllWindows().length) void createWindow()
+  })
+  app.on('before-quit', event => {
+    event.preventDefault()
+    if (quitting) return
+    quitting = true
+    void startup.finally(async () => {
+      try {
+        await backend?.close()
+        app.exit(process.exitCode || 0)
+      } catch (error) {
+        console.error(error)
+        app.exit(1)
+      }
+    })
+  })
+  startup = app.whenReady().then(start).catch(error => {
+    console.error(error)
+    if (app.isPackaged) dialog.showErrorBox('知了启动失败', error.message)
+    process.exitCode = 1
+    app.quit()
+  })
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') app.quit()
+  })
+}

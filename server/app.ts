@@ -46,6 +46,7 @@ interface AppDependencies extends RssRouteDependencies {
   wechatOfficialAccounts?: Pick<OfficialAccountRepository,
     'latestStatus' | 'listAccounts' | 'setSelected' | 'listArticles' | 'listInsights' | 'getInsight'>
   startWorker?: boolean
+  serveStatic?: boolean
 }
 
 export function buildApp(deps: AppDependencies) {
@@ -102,7 +103,7 @@ export function buildApp(deps: AppDependencies) {
     }
   })
 
-  if (process.env.NODE_ENV === 'production') void app.register(fastifyStatic, { root: join(process.cwd(), 'dist') })
+  if (deps.serveStatic ?? process.env.NODE_ENV === 'production') void app.register(fastifyStatic, { root: join(process.cwd(), 'dist') })
 
   app.setErrorHandler((error, _request, reply) => {
     const knownError = error instanceof Error ? error : new Error('服务暂时不可用')
