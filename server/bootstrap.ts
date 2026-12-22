@@ -1,3 +1,4 @@
+import { BoardRepository } from './board/repository'
 import { buildApp } from './app'
 import { createOpenAiCompatibleAnalyzer } from './analysis/openai-compatible'
 import { AnalysisRepository } from './analysis/repository'
@@ -90,6 +91,7 @@ export async function initializeApp(config: ReturnType<typeof readConfig>, pool:
     intervalMs: 5_000,
   })
   const app = buildApp({
+    board: new BoardRepository(pool),
     serveStatic,
     repository,
     service,

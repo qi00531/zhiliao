@@ -1,4 +1,5 @@
 import { zstdDecompressSync } from 'node:zlib'
+import { sourceImage } from '../../information/image'
 import { XMLParser } from 'fast-xml-parser'
 import { normalizeOfficialArticleUrl } from './url'
 import type { OfficialAccountArticle, OfficialAccountNotification } from './types'
@@ -71,6 +72,9 @@ export function decodeOfficialAccountPayload(input: {
       notificationId: input.notificationId,
       position: index + 1,
       title,
+      description: typeof item.summary === 'string' ? item.summary.trim().slice(0, 1000) : '',
+      imageUrl: [item.cover_16_9, item.cover, item.cover_235_1, item.cover_1_1]
+        .map(value => sourceImage(value)).find(Boolean) ?? null,
       sourceUrl: normalized.url,
       publishedAt: new Date(publishedSeconds * 1000),
       receivedAt,

@@ -3,7 +3,7 @@ import type { Pool, PoolClient } from 'pg'
 type Queryable = Pool | PoolClient
 
 export interface SnapshotInput {
-  kind: 'text' | 'webpage' | 'file' | 'rss' | 'chatgpt' | 'wechat' | 'github'
+  kind: 'text' | 'webpage' | 'file' | 'rss' | 'chatgpt' | 'wechat' | 'github' | 'bilibili'
   canonicalKey: string
   stableKey: string
   title: string

@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify'
+import { sourceImage } from '../information/image'
 import { z } from 'zod'
 import { collectionKinds, collectionPlatforms } from '../collections/types'
 import type { CollectionService } from '../collections/service'
@@ -6,7 +7,7 @@ import type { CollectionService } from '../collections/service'
 const item = z.object({
   platformItemId: z.string().min(1).max(200), creatorId: z.string().max(200).optional(),
   creatorName: z.string().max(200).optional(), title: z.string().min(1).max(500),
-  description: z.string().max(20_000).optional(), sourceUrl: z.string().url().max(2_000),
+  description: z.string().max(20_000).optional(), imageUrl: z.string().nullish().transform(value => sourceImage(value?.startsWith('//') ? 'https:' + value : value)).optional(), sourceUrl: z.string().url().max(2_000),
   publishedAt: z.string().datetime().nullable().optional(),
 })
 const batch = z.object({

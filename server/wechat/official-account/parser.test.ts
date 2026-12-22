@@ -56,3 +56,10 @@ describe('decodeOfficialAccountPayload', () => {
     expect(() => decodeOfficialAccountPayload(input(twoArticles.replace('1765000000', 'not-time')))).toThrow()
   })
 })
+
+it('maps the official article teaser and image without retaining raw XML', () => {
+  const xml = twoArticles.replace('<item>', '<item><summary>导语</summary><cover>https://mmbiz.qpic.cn/1</cover>')
+  const result = decodeOfficialAccountPayload(input(xml))
+  expect(result.articles[0]).toMatchObject({ imageUrl: 'https://mmbiz.qpic.cn/1', description: '导语' })
+  expect(result.articles[1].imageUrl).toBeNull()
+})

@@ -25,7 +25,7 @@ export function createAnalysisWorker({ repository, analyzer, intervalMs }: {
       if (!job) return
       if (!analyzer) { await repository.markNotConfigured(job.jobId); return }
       try {
-        const input = { snapshotId: job.snapshotId, title: job.title, contentText: job.contentText }
+        const input = { ...(job.purpose && { purpose: job.purpose }), snapshotId: job.snapshotId, title: job.title, contentText: job.contentText }
         if (job.hasAnalysis && analyzer.analyzePoints && repository.markPointsCompleted) {
           const points = await analyzer.analyzePoints(input)
           await repository.markPointsCompleted(job.jobId, points)

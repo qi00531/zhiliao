@@ -1,3 +1,5 @@
+import { useBoardItems } from './board/useBoardItems'
+import { BoardItems } from './board/BoardItems'
 import { useEffect, useState } from 'react'
 import { ArrowRight, ExternalLink, FileText, Globe2, Image, Inbox, Menu, Plus, Settings, X } from 'lucide-react'
 import type { EvidenceViewModel, SourceKind, WatchFrequency } from './domain/types'
@@ -132,6 +134,7 @@ export default function App() {
   const [intakeOpen, setIntakeOpen] = useState(false)
   const [evidence, setEvidence] = useState<EvidenceViewModel | null>(null)
   const [notice, setNotice] = useState('')
+  const boardItems = useBoardItems()
   const [recentTasks, setRecentTasks] = useState<RecentChatTask[]>([])
   const [goals, setGoals] = useState<Goal[]>([])
   const [selectedGoalId, setSelectedGoalId] = useState(() => { try { return localStorage.getItem('zhiliao-selected-goal') || '' } catch { return '' } })
@@ -293,7 +296,7 @@ export default function App() {
     return next
   })
   const visibleRssItems = rssItems.filter((item) => !knownItems.some((known) => known.id === item.id))
-  const realItemCount = visibleRssItems.length + recentTasks.length + (wechat?.insights.length ?? 0) + githubInsights.length + official.insights.length
+  const realItemCount = boardItems.length + visibleRssItems.length + recentTasks.length + (wechat?.insights.length ?? 0) + githubInsights.length + official.insights.length
   const sourceError = rssError || wechatError || githubError || official.error
   const showSamples = realItemCount === 0 && !sourceError
   const currentGoal = goals.find((goal) => goal.id === selectedGoalId && goal.status === 'active') ?? goals.find((goal) => goal.status === 'active') ?? null
@@ -309,7 +312,7 @@ export default function App() {
     <div className="topbar__actions"><button className="quiet-button settings-button" aria-label="设置" onClick={() => setView('settings')}><Settings size={17} /></button><button className="import-button" aria-label="导入新信息" onClick={() => setIntakeOpen(true)}><Inbox size={17} /><span>导入新信息</span></button></div>
   </header><main id="top">
     {view === 'now' && <><GoalBar goals={goals} current={currentGoal} onSelect={selectGoal} onCreate={createGoal} /><GoalChain goal={currentGoal} /><div className="attention-grid"><section className="briefing briefing--real"><div className="section-heading"><div><span className="eyebrow">NOW · {realItemCount}</span><h1>现在值得你注意</h1></div></div>
-      <div className="signal-list"><RecentTasks tasks={recentTasks} onUpdate={(id, action) => { void updateRecentTask(id, action) }} onSource={(task) => setEvidence({ title: task.conversationTitle, kind: 'text', preview: task.title, excerpt: task.excerpt, locator: task.locator, url: task.sourceUrl })} /><WechatMessages insights={wechat?.insights ?? []} onSource={(insight) => { void openWechatInsight(insight) }} /><GithubInsights insights={githubInsights} onSource={(insight) => { void openGithubInsight(insight) }} /><OfficialAccountInsights insights={official.insights} onSource={(insight) => { void openOfficialInsight(insight) }} />{visibleRssItems.length > 0 && <RssItems items={visibleRssItems} onEvidence={(item) => { void openRssEvidence(item) }} onSaveKnowledge={saveKnowledge} onAcknowledge={acknowledge} />}{showSamples && <HomepageSamples />}{realItemCount === 0 && sourceError && <div className="empty-briefing empty-briefing--warning"><strong>{sourceError}</strong><span>请同时启动知了前端与后端服务。</span></div>}</div>
+      <div className="signal-list"><BoardItems items={boardItems} /><RecentTasks tasks={recentTasks} onUpdate={(id, action) => { void updateRecentTask(id, action) }} onSource={(task) => setEvidence({ title: task.conversationTitle, kind: 'text', preview: task.title, excerpt: task.excerpt, locator: task.locator, url: task.sourceUrl })} /><WechatMessages insights={wechat?.insights ?? []} onSource={(insight) => { void openWechatInsight(insight) }} /><GithubInsights insights={githubInsights} onSource={(insight) => { void openGithubInsight(insight) }} /><OfficialAccountInsights insights={official.insights} onSource={(insight) => { void openOfficialInsight(insight) }} />{visibleRssItems.length > 0 && <RssItems items={visibleRssItems} onEvidence={(item) => { void openRssEvidence(item) }} onSaveKnowledge={saveKnowledge} onAcknowledge={acknowledge} />}{showSamples && <HomepageSamples />}{realItemCount === 0 && sourceError && <div className="empty-briefing empty-briefing--warning"><strong>{sourceError}</strong><span>请同时启动知了前端与后端服务。</span></div>}</div>
     </section><KnownBoard items={knownItems} onSource={(item) => { void openRssEvidence(item) }} /></div></>}
     {view === 'knowledge' && <KnowledgeView topics={topics} chatSuggestions={chatSuggestions} selected={selected} onSelect={(id) => { void selectKnowledge(id) }} onEvidence={openKnowledgeEvidence} onLink={(id, relatedId) => { void linkTopics(id, relatedId).catch((reason) => flash(reason instanceof Error ? reason.message : '暂时无法关联')) }} onConfirmChat={(snapshotId) => { void confirmKnowledge(snapshotId).then(() => flash('已保存到知识库')).catch((reason) => flash(reason instanceof Error ? reason.message : '暂时无法保存')) }} />}
     {view === 'settings' && <SettingsView frequency={frequency} onFrequency={setFrequency} rssSources={rssSources} wechat={wechat} wechatLoading={wechatLoading} wechatError={wechatError} onRssUpdate={updateSource} onRssRun={runSource}

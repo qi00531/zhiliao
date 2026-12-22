@@ -19,6 +19,7 @@ export interface RssItemDto {
   sourceTitle: string
   title: string
   url: string | null
+  imageUrl?: string | null
   summaryText: string
   publishedAt: string | null
   firstSeenAt: string
@@ -26,6 +27,7 @@ export interface RssItemDto {
   analysis?: {
     status: 'pending' | 'processing' | 'completed' | 'failed' | 'not_configured' | 'waiting_for_parser'
     summary: string | null
+    categories?: string[]
     reusable: boolean | null
     topicSuggestion: string | null
   } | null

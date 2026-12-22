@@ -9,6 +9,7 @@ export interface CollectionItemInput {
   creatorName?: string
   title: string
   description?: string
+  imageUrl?: string | null
   sourceUrl: string
   publishedAt?: string | null
 }

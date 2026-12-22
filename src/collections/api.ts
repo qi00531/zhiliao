@@ -9,6 +9,9 @@ export interface CollectionItem {
   platform: string
   title: string
   creatorName: string
+  publishedAt?: string | null
+  description?: string
+  imageUrl?: string | null
   sourceUrl: string
   kinds: string[]
 }

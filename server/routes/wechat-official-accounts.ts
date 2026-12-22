@@ -14,7 +14,7 @@ const uuidSchema = z.string().uuid()
 function article(row: Record<string, unknown>) {
   return {
     id: row.id, accountId: row.account_id, accountName: row.display_name,
-    articleId: row.article_id, title: row.title, sourceUrl: row.source_url,
+    articleId: row.article_id, title: row.title, imageUrl: row.image_url, sourceUrl: row.source_url,
     publishedAt: row.published_at, receivedAt: row.received_at, position: row.position,
   }
 }

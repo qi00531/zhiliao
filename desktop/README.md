@@ -25,7 +25,7 @@
 
 ## 一次性迁移历史数据
 
-仅对隔离且没有写入的 PostgreSQL 副本运行。容器需能通过 postgres 用户访问 zhiliao 数据库，迁移版本须与此分支完全匹配。先退出桌面应用，指定一个没有 database 子目录的新资料目录。命令在仓库根目录运行。
+仅对隔离且没有写入的 PostgreSQL 副本运行。容器需能通过 postgres 用户访问 zhiliao 数据库，支持迁移到 022 至 024 的源库，旧版会在导入后升级到 024。先退出桌面应用，指定一个没有 database 子目录的新资料目录。命令在仓库根目录运行。
 
 ```sh
 node desktop/migrate.mjs "$DB_COPY_CONTAINER" "$NEW_PROFILE"
@@ -65,3 +65,45 @@ npm run desktop:smoke
 ```sh
 npm run desktop:sources
 ```
+
+## 三信源最小验收集
+
+本轮只验证公开 UP 主的视频动态、已选公众号的文章通知、RSS 带图条目各一条。固定完整样本只适合做回归，不代表无图、缺字段、私密动态或全部账号。模型读取标题和简介，不读取视频字幕、公众号全文或付费正文。
+
+### 固定回放
+
+样本目录默认是 `release/board-check`，也可通过 `BOARD_DATASET_DIR` 指向独立备份。它包含 dataset.json、三份 .image 图片数据和可离线打开的 index.html。真实样本、模型输出、个人资料库和密钥不纳入源码或安装包。新检出仓库需要先还原本机样本目录，或完成下面的首次采集和分析。
+
+在桌面分支根目录执行以下命令。回放使用新的临时 PGlite，不调用模型，不写日常使用的资料库。重复导入每条记录，校验快照身份、任务次数、重启后 API 返回值，并用同一个 React 组件渲染验收页。
+
+```sh
+npm run board:verify
+```
+
+需要在真实窗口检查原始远程图片时执行以下命令。需要图形环境和网络，若图片加载失败会报错。只想在隔离窗口里查看这三条内容时可执行 `npm run board:preview`。
+
+```sh
+npm run build
+npm run board:verify -- --window
+```
+
+### 重新采集与分析
+
+1. 关闭桌面版，将资料目录复制到独立的临时位置，设置 BOARD_PROFILE_COPY 为副本目录。设置 WECHAT_PLAIN_BIZ_DB 为已授权的公众号消息 SQLite 明文快照路径。只从副本读取最近选择且已建立基线的公众号。当前读取基线后首批最多 1000 条记录，不负责更新快照。
+2. BILIBILI_MID 和 RSS_URL 可覆盖默认公开样例。采集命令需要公开动态 API 和 Feed 可访问。指定 BOARD_SPACE_RESPONSE 或 BOARD_FEED_RESPONSE 可以显式使用先前获取的原始 JSON 或 XML 文件。遇到平台拒绝时不会静默切换为旧数据。
+3. `npm run board:collect` 选择每类第一条带标题、封面地址和简介的记录，写入 `release/board-input.json`。检查文件后再调用外部模型。
+4. 设置 DEEPSEEK_API_KEY 和 AI_MODEL。使用新的 BOARD_DATASET_DIR 保存新批次，避免覆盖固定基准。以下命令使用 DeepSeek API，实际下载图片并对每条样本发出一次分析请求。只发送标题和简介。失败直接报错，按日志核对实际请求数。
+
+```sh
+npm run board:verify -- --live
+```
+
+### 数据对应关系
+
+| 类型 | 来源标识和去重依据 | 分析输入 | 图片来源 |
+| --- | --- | --- | --- |
+| B 站视频动态 | UP 主 MID 和 BV 号 | 视频标题、简介 | 视频封面 |
+| 微信公众号 | 已选账号和文章标识 __biz、mid、idx | 文章标题、通知导语 | 通知中的封面字段 |
+| RSS | 订阅地址和条目标识，优先 GUID | 标题、条目摘要 | 媒体节点、图片附件或正文图 |
+
+同一来源内的同一条目映射到一个文档。标题或简介变化会产生新快照并分析，封面变化只更新展示信息。跨来源的相似事件尚未聚合。GET /api/board/items 从当前快照读取摘要和标签。通用收藏、旧 RSS 列表和公众号批量见解仍保留原有入口。三信源验收命令按需运行，不会自动为个人资料库订阅示例账号或分析历史记录。

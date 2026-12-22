@@ -40,7 +40,7 @@ describe('collection ingestion route', () => {
   it('reports the real collection connection and restores stored content', async () => {
     const status = vi.fn(async () => ({ configured: true, sourceCount: 4, itemCount: 1031 }))
     const listItems = vi.fn(async () => [{
-      id: 'item-1', platform: 'xiaohongshu', title: '产品分析', creatorName: '作者',
+      id: 'item-1', platform: 'xiaohongshu', title: '产品分析', creatorName: '作者', imageUrl: null, publishedAt: null, description: '',
       sourceUrl: 'https://www.xiaohongshu.com/explore/1', kinds: ['favorites', 'likes'],
     }])
     const app = buildApp({

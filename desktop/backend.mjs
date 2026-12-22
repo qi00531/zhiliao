@@ -1,3 +1,5 @@
+import { BoardRepository } from '../server/board/repository'
+import { AnalysisRepository } from '../server/analysis/repository'
 import { listenForCollections, watchSnapshots } from './sources.mjs'
 import { Socket } from 'node:net'
 import { PGlite } from '@electric-sql/pglite'
@@ -53,7 +55,7 @@ export async function startBackend(profile, settings = {}, port = 8787) {
       }
     }
     snapshots = watchSnapshots(pool, settings)
-    return { api, close, snapshots, address: bridge?.server.address() }
+    return { api, close, snapshots, board: new BoardRepository(pool), analyses: new AnalysisRepository(pool), address: bridge?.server.address() }
   } catch (error) {
     await close()
     throw error

@@ -73,3 +73,14 @@ describe('unified OpenAI-compatible analyzer', () => {
     await expect(analyzer.analyze(input)).rejects.not.toThrow('secret-key')
   })
 })
+
+it('validates a concise board summary and nonempty tags independently from knowledge extraction', async () => {
+  const board = { ...input, purpose: 'board' as const }
+  const validCard = { summary: '测试摘要', categories: ['技术', '技术'] }
+  const analyzer = createOpenAiCompatibleAnalyzer(config, async () => response(validCard))
+  await expect(analyzer.analyze(board)).resolves.toMatchObject({ summary: '测试摘要', categories: ['技术'], reusable: false })
+  for (const invalid of [{ categories: [] }, { summary: ' ' }, { categories: ['一', '二', '三', '四'] }]) {
+    const broken = createOpenAiCompatibleAnalyzer(config, async () => response({ ...validCard, ...invalid }))
+    await expect(broken.analyze(board)).rejects.toMatchObject({ code: 'INVALID_MODEL_OUTPUT' })
+  }
+})

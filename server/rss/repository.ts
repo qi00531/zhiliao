@@ -69,10 +69,10 @@ export class RssRepository {
     const id = randomUUID()
     const result = await target.query(
       `insert into rss_items
-       (id, source_id, external_id, url, title, author, summary_text, published_at, initial_import, visible_on_home, current_content_hash)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+       (id, source_id, external_id, url, title, author, summary_text, published_at, initial_import, visible_on_home, current_content_hash, image_url)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
        on conflict (source_id, external_id) do nothing returning id`,
-      [id, sourceId, item.externalId, item.url, item.title, item.author, item.summaryText, item.publishedAt, initialImport, visible, item.contentHash],
+      [id, sourceId, item.externalId, item.url, item.title, item.author, item.summaryText, item.publishedAt, initialImport, visible, item.contentHash, item.imageUrl],
     )
     if (!result.rowCount) return null
     await this.insertRevision(target, id, item)
@@ -98,20 +98,24 @@ export class RssRepository {
 
   async findItem(target: Queryable, sourceId: string, externalId: string) {
     const result = await target.query(
-      'select id, current_content_hash from rss_items where source_id = $1 and external_id = $2',
+      'select id, current_content_hash, image_url from rss_items where source_id = $1 and external_id = $2',
       [sourceId, externalId],
     )
-    return result.rows[0] as { id: string; current_content_hash: string } | undefined
+    return result.rows[0] as { id: string; current_content_hash: string; image_url: string | null } | undefined
   }
 
   async updateItem(target: Queryable, id: string, sourceId: string, item: NormalizedFeedItem) {
     await target.query(
       `update rss_items set url=$2, title=$3, author=$4, summary_text=$5, published_at=$6,
-       current_content_hash=$7, visible_on_home=true where id=$1`,
-      [id, item.url, item.title, item.author, item.summaryText, item.publishedAt, item.contentHash],
+       current_content_hash=$7, image_url=$8, visible_on_home=true where id=$1`,
+      [id, item.url, item.title, item.author, item.summaryText, item.publishedAt, item.contentHash, item.imageUrl],
     )
     await this.insertRevision(target, id, item)
     await this.insertEvidence(target, id, sourceId, item)
+  }
+
+  async setImage(target: Queryable, id: string, url: string | null) {
+    await target.query('update rss_items set image_url=$2 where id=$1', [id, url])
   }
 
   async setItemSnapshot(target: Queryable, itemId: string, snapshotId: string) {
@@ -189,8 +193,8 @@ export class RssRepository {
     const sourceFilter = sourceId ? 'and i.source_id=$2' : ''
     if (sourceId) values.push(sourceId)
     const result = await this.pool.query(
-      `select i.id, i.source_id, i.snapshot_id, i.title, i.url, i.summary_text, i.published_at, i.first_seen_at,
-       i.initial_import, s.title source_title,j.status analysis_status,a.summary analysis_summary,
+      `select i.id, i.source_id, i.snapshot_id, i.title, i.url, i.image_url, i.summary_text, i.published_at, i.first_seen_at,
+       i.initial_import, s.title source_title,j.status analysis_status,a.summary analysis_summary, a.categories analysis_categories,
        a.reusable analysis_reusable,a.topic_suggestion analysis_topic_suggestion
        from rss_items i join rss_sources s on s.id=i.source_id
        left join content_analysis_jobs j on j.snapshot_id=i.snapshot_id
@@ -200,10 +204,10 @@ export class RssRepository {
     )
     return result.rows.map((row) => ({
       id: row.id, sourceId: row.source_id, snapshotId: row.snapshot_id, sourceTitle: row.source_title, title: row.title,
-      url: row.url, summaryText: row.summary_text, publishedAt: row.published_at,
+      url: row.url, imageUrl: row.image_url, summaryText: row.summary_text, publishedAt: row.published_at,
       firstSeenAt: row.first_seen_at, initialImport: row.initial_import,
       analysis: row.analysis_status ? {
-        status: row.analysis_status, summary: row.analysis_summary, reusable: row.analysis_reusable,
+        status: row.analysis_status, summary: row.analysis_summary, categories: row.analysis_categories ?? [], reusable: row.analysis_reusable,
         topicSuggestion: row.analysis_topic_suggestion,
       } : null,
     }))
@@ -225,8 +229,8 @@ export class RssRepository {
 
   async getItemWithEvidence(id: string) {
     const item = await this.pool.query(
-      `select i.id, i.title, i.url, i.summary_text, i.published_at, i.first_seen_at, i.initial_import,
-       s.id source_id, s.title source_title, j.status analysis_status, a.summary analysis_summary,
+      `select i.id, i.title, i.url, i.image_url, i.summary_text, i.published_at, i.first_seen_at, i.initial_import,
+       s.id source_id, s.title source_title, j.status analysis_status, a.summary analysis_summary, a.categories analysis_categories,
        a.relation_reason analysis_reason, a.model analysis_model,
        j.last_error_code analysis_error_code, j.last_error_message analysis_error_message, a.completed_at analysis_completed_at
        from rss_items i join rss_sources s on s.id=i.source_id
@@ -240,11 +244,11 @@ export class RssRepository {
     )
     const row = item.rows[0]
     return {
-      id: row.id, title: row.title, url: row.url, summaryText: row.summary_text,
+      id: row.id, title: row.title, url: row.url, imageUrl: row.image_url, summaryText: row.summary_text,
       publishedAt: row.published_at, firstSeenAt: row.first_seen_at, initialImport: row.initial_import,
       sourceId: row.source_id, sourceTitle: row.source_title,
       analysis: row.analysis_status ? {
-        status: row.analysis_status, summary: row.analysis_summary, relevance: 'unknown',
+        status: row.analysis_status, summary: row.analysis_summary, categories: row.analysis_categories ?? [], relevance: 'unknown',
         reason: row.analysis_reason, model: row.analysis_model, lastErrorCode: row.analysis_error_code,
         lastErrorMessage: row.analysis_error_message, completedAt: row.analysis_completed_at,
       } : null,

@@ -29,7 +29,10 @@
     "desktop:smoke": "npm run desktop:build && node desktop/start.mjs --smoke",
     "desktop:build": "npm run build && node desktop/build.mjs",
     "desktop:win": "npm run desktop:build && node desktop/package.mjs --win",
-    "desktop:sources": "node desktop/build.mjs && node desktop/check-sources.mjs"
+    "desktop:sources": "node desktop/build.mjs && node desktop/check-sources.mjs",
+    "board:collect": "tsx scripts/board-samples.ts",
+    "board:verify": "node desktop/build.mjs && tsx --tsconfig tsconfig.app.json desktop/verify-board.mjs",
+    "board:preview": "npm run build && npm run board:verify -- --preview"
   },
   "dependencies": {
     "@fastify/multipart": "^10.1.4",

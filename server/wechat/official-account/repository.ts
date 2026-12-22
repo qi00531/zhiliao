@@ -140,7 +140,13 @@ export class OfficialAccountRepository {
             `select id from wechat_official_articles where workspace_id=$1 and account_id=$2 and article_id=$3`,
             [this.workspaceId, article.accountId, article.articleId],
           )
-          if (exists.rowCount) continue
+          if (exists.rowCount) {
+            if (article.imageUrl) await client.query(
+              'update wechat_official_articles set image_url=$4 where workspace_id=$1 and account_id=$2 and article_id=$3 and image_url is distinct from $4',
+              [this.workspaceId, article.accountId, article.articleId, article.imageUrl],
+            )
+            continue
+          }
           const metadata = JSON.stringify({
             account: displayName,
             title: article.title,
@@ -169,12 +175,12 @@ export class OfficialAccountRepository {
           const articleRow = await client.query(
             `insert into wechat_official_articles(
                workspace_id,account_id,article_id,notification_id,position,title,source_url,
-               published_at,received_at,source_table,source_local_id,snapshot_id)
-             values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+               published_at,received_at,source_table,source_local_id,snapshot_id,image_url)
+             values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
              on conflict (workspace_id,account_id,article_id) do nothing returning id`,
             [this.workspaceId, article.accountId, article.articleId, article.notificationId, article.position,
               article.title, article.sourceUrl, article.publishedAt, article.receivedAt, article.sourceTable,
-              article.sourceLocalId, stored.snapshotId],
+              article.sourceLocalId, stored.snapshotId, article.imageUrl ?? null],
           )
           if (!articleRow.rowCount) continue
           inserted += 1
@@ -265,7 +271,7 @@ export class OfficialAccountRepository {
   async listArticles(options: { accountId?: string; limit?: number; before?: Date } = {}) {
     const limit = Math.min(100, Math.max(1, options.limit ?? 50))
     const result = await this.pool.query(
-      `select a.id,a.account_id,o.display_name,a.article_id,a.title,a.source_url,a.published_at,a.received_at,a.position
+      `select a.id,a.account_id,o.display_name,a.article_id,a.title,a.source_url,a.image_url,a.published_at,a.received_at,a.position
        from wechat_official_articles a join wechat_official_accounts o
          on o.workspace_id=a.workspace_id and o.account_id=a.account_id
        where a.workspace_id=$1 and ($2::text is null or a.account_id=$2)
@@ -381,7 +387,7 @@ export class OfficialAccountRepository {
     )
     if (!insight.rowCount) return null
     const sources = await this.pool.query(
-      `select a.id,a.title,a.source_url,a.published_at,a.received_at,o.display_name account_name
+      `select a.id,a.title,a.source_url,a.image_url,a.published_at,a.received_at,o.display_name account_name
        from wechat_official_insight_sources s join wechat_official_articles a on a.id=s.article_id
        join wechat_official_accounts o on o.workspace_id=a.workspace_id and o.account_id=a.account_id
        where s.workspace_id=$1 and s.insight_id=$2 order by s.position`,

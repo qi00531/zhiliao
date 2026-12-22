@@ -1,3 +1,4 @@
+import type { BoardRepository } from './board/repository'
 import { join } from 'node:path'
 import Fastify from 'fastify'
 import fastifyStatic from '@fastify/static'
@@ -23,6 +24,7 @@ import type { OfficialAccountRepository } from './wechat/official-account/reposi
 
 interface Lifecycle { start(): void; stop(): void }
 interface AppDependencies extends RssRouteDependencies {
+  board?: Pick<BoardRepository, 'list'>
   repository: RssRouteDependencies['repository'] & {
     claimDueSources?(limit: number): Promise<string[]>
     checkHealth(): Promise<boolean>
@@ -51,6 +53,8 @@ interface AppDependencies extends RssRouteDependencies {
 
 export function buildApp(deps: AppDependencies) {
   const app = Fastify({ logger: process.env.NODE_ENV !== 'test' })
+  const board = deps.board
+  if (board) app.get('/api/board/items', async () => ({ items: await board.list() }))
   void registerRssRoutes(app, deps)
   if (deps.ai) void registerAiRoutes(app, deps.ai)
   if (deps.analysis) void registerAnalysisRoutes(app, deps.analysis)

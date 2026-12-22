@@ -2,6 +2,7 @@ import type { Pool } from 'pg'
 import type { SnapshotAnalysisResult } from './types'
 
 export interface AnalysisJob {
+  purpose?: 'board'
   jobId: string
   snapshotId: string
   title: string
@@ -18,10 +19,11 @@ export class AnalysisRepository {
     try {
       await client.query('begin')
       const result = await client.query(
-        `select j.id, j.snapshot_id, d.title, s.content_text, j.attempt_count,(a.snapshot_id is not null) has_analysis
+        `select j.id, j.snapshot_id, d.title, s.content_text, j.attempt_count, (src.canonical_key like 'board:%') as board_input,(a.snapshot_id is not null) has_analysis
          from content_analysis_jobs j
          join information_snapshots s on s.id=j.snapshot_id
          join information_documents d on d.id=s.document_id
+         join information_sources src on src.id=d.source_id
          left join content_analyses a on a.snapshot_id=j.snapshot_id
          where j.workspace_id=$1 and j.status in ('pending','failed') and j.next_attempt_at <= now()
          order by j.next_attempt_at,j.created_at for update of j skip locked limit 1`, [this.workspaceId],
@@ -34,6 +36,7 @@ export class AnalysisRepository {
       )
       await client.query('commit')
       return {
+        ...(row.board_input ? { purpose: 'board' as const } : {}),
         jobId: row.id, snapshotId: row.snapshot_id, title: row.title, contentText: row.content_text,
         attemptCount: updated.rows[0].attempt_count, hasAnalysis: row.has_analysis,
       }

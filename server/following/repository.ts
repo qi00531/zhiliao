@@ -46,14 +46,15 @@ export class FollowingRepository {
       for (const item of batch.items) {
         const stored = await client.query(
           `insert into collection_items
-           (workspace_id,platform,platform_item_id,creator_id,creator_name,title,description,source_url,published_at)
-           values ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+           (workspace_id,platform,platform_item_id,creator_id,creator_name,title,description,source_url,published_at,image_url)
+           values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
            on conflict (workspace_id,platform,platform_item_id) do update set
            creator_id=excluded.creator_id,creator_name=excluded.creator_name,title=excluded.title,
+           image_url=coalesce(excluded.image_url,collection_items.image_url),
            description=excluded.description,source_url=excluded.source_url,published_at=excluded.published_at,last_seen_at=now()
            returning id,(xmax=0) as created`,
           [this.workspaceId,batch.platform,item.platformItemId,batch.creatorId,item.creatorName ?? '',item.title,
-            item.description ?? '',item.sourceUrl,item.publishedAt ?? null],
+            item.description ?? '',item.sourceUrl,item.publishedAt ?? null,item.imageUrl ?? null],
         )
         const relation = await client.query(
           `insert into followed_creator_posts (creator_id,item_id,is_update) values ($1,$2,$3)
@@ -83,7 +84,7 @@ export class FollowingRepository {
 
   async listUpdates(limit = 50) {
     const result = await this.pool.query(
-      `select c.platform,c.creator_id,c.creator_name,i.platform_item_id,i.title,i.source_url,
+      `select c.platform,c.creator_id,c.creator_name,i.platform_item_id,i.title,i.source_url,i.image_url,i.description,
        i.published_at,p.first_seen_at from followed_creator_posts p
        join followed_creators c on c.id=p.creator_id join collection_items i on i.id=p.item_id
        where c.workspace_id=$1 and p.is_update order by p.first_seen_at desc limit $2`, [this.workspaceId,limit],

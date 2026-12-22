@@ -24,7 +24,9 @@ function read(sql) {
   { encoding: 'utf8', maxBuffer: 128 * 1024 * 1024 }).trim()
 }
 const versions = (await readdir('server/db/migrations')).filter(x => x.endsWith('.sql')).sort()
-if (read('select version from schema_migrations order by version') !== versions.join('\n')) {
+const sourceVersions = read('select version from schema_migrations order by version').split('\n')
+const extra = versions.slice(sourceVersions.length)
+if (sourceVersions.some((v, i) => v !== versions[i]) || extra.some(v => !['023_source_images.sql', '024_board_entries.sql'].includes(v))) {
   throw Error('Source migration versions differ from this checkout')
 }
 await mkdir(profile, { recursive: true, mode: 0o700 })
@@ -33,7 +35,7 @@ try {
   const db = await PGlite.create(temp)
   try {
     await db.transaction(async tx => {
-      for (const file of versions) await tx.exec(await readFile(join('server/db/migrations', file), 'utf8'))
+      for (const file of sourceVersions) await tx.exec(await readFile(join('server/db/migrations', file), 'utf8'))
       const tables = (await tx.query("select tablename from pg_tables where schemaname='public'")).rows.map(r => r.tablename)
       const edges = (await tx.query(`select conrelid::regclass::text child, confrelid::regclass::text parent
         from pg_constraint where contype='f' and conrelid<>confrelid`)).rows
@@ -53,7 +55,12 @@ try {
         pending.delete(table)
         if (count) console.log(table, count)
       }
-      console.log('Verified tables:', tables.length)
+
+      for (const version of extra) {
+        await tx.exec(await readFile(join('server/db/migrations', version), 'utf8'))
+        await tx.query('insert into schema_migrations(version) values ($1)', [version])
+      }
+      console.log('Verified source tables:', tables.length)
     })
   } finally {
     await db.close()

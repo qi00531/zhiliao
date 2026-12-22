@@ -1,3 +1,4 @@
+import { sourceImage } from '../information/image'
 import { XMLParser, XMLValidator } from 'fast-xml-parser'
 import { contentFingerprint, sha256 } from './fingerprint'
 import type { NormalizedFeed, NormalizedFeedItem } from './types'
@@ -61,7 +62,36 @@ function identity(guid: unknown, url: string | null, title: string, publishedAt:
   return `hash:${sha256(`${title}\n${publishedAt?.toISOString() ?? ''}`)}`
 }
 
+function feedImage(item: Record<string, unknown>, base: string) {
+  const candidates = [item.image, item.banner_image]
+  for (const field of ['thumbnail', 'enclosure', 'attachments', 'content', 'link']) {
+    for (const entry of array(item[field])) {
+      if (!entry || typeof entry !== 'object') continue
+      const media = entry as Record<string, unknown>
+      const mime = text(media['@_type'] ?? media.mime_type)
+      if (field === 'link' && media['@_rel'] !== 'enclosure') continue
+      if (mime && !mime.startsWith('image/')) continue
+      if (media['@_medium'] && media['@_medium'] !== 'image') continue
+      const url = media['@_url'] ?? media['@_href'] ?? media.url
+      if (field === 'thumbnail' || mime || media['@_medium'] === 'image' ||
+        /\.(?:png|jpe?g|webp|avif|gif)(?:[?#]|$)/i.test(text(url))) candidates.push(url)
+    }
+  }
+  for (const field of ['encoded', 'content_html', 'content', 'description', 'summary']) {
+    for (const tag of text(item[field]).matchAll(/<img\b[^>]{1,8192}>/gi)) {
+      const src = tag[0].match(/\s(?:data-)?src\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))/i)
+      if (src) candidates.push(src[1] ?? src[2] ?? src[3])
+    }
+  }
+  for (const value of candidates) {
+    const image = sourceImage(value, base)
+    if (image) return image
+  }
+  return null
+}
+
 function normalizedItem(input: {
+  raw: Record<string, unknown>
   guid?: unknown; url?: unknown; title?: unknown; author?: unknown; summary?: unknown; published?: unknown
 }, base: string): NormalizedFeedItem {
   const url = absoluteUrl(input.url, base)
@@ -69,6 +99,7 @@ function normalizedItem(input: {
   const summaryText = plainText(input.summary)
   const publishedAt = date(input.published)
   return {
+    imageUrl: feedImage(input.raw, url ?? base),
     externalId: identity(input.guid, url, title, publishedAt),
     url,
     title,
@@ -89,7 +120,7 @@ function parseJsonFeed(body: string, feedUrl: string): NormalizedFeed {
   const feed = JSON.parse(body) as Record<string, unknown>
   if (typeof feed.version !== 'string' || !feed.version.includes('jsonfeed.org/version/')) throw new Error('UNSUPPORTED_FEED')
   const items = array(feed.items as Record<string, unknown>[] | undefined).map((item) => normalizedItem({
-    guid: item.id,
+    raw: item, guid: item.id,
     url: item.url ?? item.external_url,
     title: item.title,
     author: array(item.authors as Record<string, unknown>[] | undefined)[0]?.name,
@@ -115,7 +146,7 @@ function parseXmlFeed(body: string, feedUrl: string): NormalizedFeed {
       siteUrl: absoluteUrl(channel.link, feedUrl),
       ttlMinutes: Number.isFinite(Number(text(channel.ttl))) ? Number(text(channel.ttl)) : null,
       items: array<Record<string, unknown>>(channel.item).map((item) => normalizedItem({
-        guid: item.guid, url: item.link, title: item.title,
+        raw: item, guid: item.guid, url: item.link, title: item.title,
         author: item.author ?? (item.creator as unknown),
         summary: item.description ?? item.encoded,
         published: item.pubDate ?? item.date,
@@ -129,7 +160,7 @@ function parseXmlFeed(body: string, feedUrl: string): NormalizedFeed {
       siteUrl: absoluteUrl(atomLink(feed.link), feedUrl),
       ttlMinutes: null,
       items: array<Record<string, any>>(feed.entry).map((item) => normalizedItem({
-        guid: item.id, url: atomLink(item.link), title: item.title,
+        raw: item, guid: item.id, url: atomLink(item.link), title: item.title,
         author: item.author?.name ?? item.author,
         summary: item.summary ?? item.content,
         published: item.published ?? item.updated,

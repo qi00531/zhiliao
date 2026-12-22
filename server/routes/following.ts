@@ -1,11 +1,12 @@
 import type { FastifyInstance } from 'fastify'
+import { sourceImage } from '../information/image'
 import { z } from 'zod'
 import { collectionPlatforms } from '../collections/types'
 import type { FollowingRepository } from '../following/repository'
 
 const account = z.object({ creatorId: z.string().min(1).max(200), creatorName: z.string().max(200), profileUrl: z.string().url().max(2000) })
 const post = z.object({ platformItemId: z.string().min(1).max(200), title: z.string().min(1).max(500),
-  sourceUrl: z.string().url().max(2000), creatorName: z.string().max(200).optional(),
+  imageUrl: z.string().nullish().transform(value => sourceImage(value?.startsWith('//') ? 'https:' + value : value)).optional(), sourceUrl: z.string().url().max(2000), creatorName: z.string().max(200).optional(),
   description: z.string().max(20000).optional(), publishedAt: z.string().datetime().nullable().optional() })
 const accounts = z.object({ platform: z.enum(collectionPlatforms), accounts: z.array(account).max(200), complete: z.boolean() })
 const posts = z.object({ platform: z.enum(collectionPlatforms), creatorId: z.string().min(1).max(200),

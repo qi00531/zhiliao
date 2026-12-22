@@ -1,4 +1,5 @@
 export interface SnapshotAnalysisInput {
+  purpose?: 'board'
   snapshotId: string
   title: string
   contentText: string

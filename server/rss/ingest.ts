@@ -81,6 +81,8 @@ export function createRssIngestionService({ repository, fetchFeed, information }
           await repository.updateItem(client, existing.id, sourceId, item)
           await saveItemSnapshot(client, sourceId, existing.id, item)
           revised += 1
+        } else if (existing.image_url !== item.imageUrl) {
+          await repository.setImage(client, existing.id, item.imageUrl)
         }
       }
       await repository.markSuccess(client, sourceId, response.etag, response.lastModified, feed.items.length)

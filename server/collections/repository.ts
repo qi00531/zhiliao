@@ -40,7 +40,7 @@ export class CollectionRepository {
 
   async listItems(limit = 50) {
     const result = await this.pool.query(
-      `select i.id,i.platform,i.title,i.creator_name,i.source_url,
+      `select i.id,i.platform,i.title,i.creator_name,i.source_url,i.image_url,i.published_at,i.description,
        array_agg(distinct s.collection_kind order by s.collection_kind) kinds
        from collection_items i
        join collection_source_items si on si.item_id=i.id
@@ -54,6 +54,9 @@ export class CollectionRepository {
       platform: row.platform as string,
       title: row.title as string,
       creatorName: row.creator_name as string,
+      imageUrl: row.image_url as string | null,
+      publishedAt: row.published_at as Date | null,
+      description: row.description as string,
       sourceUrl: row.source_url as string,
       kinds: row.kinds as string[],
     }))
@@ -62,14 +65,15 @@ export class CollectionRepository {
   private async upsertItem(client: PoolClient, sourceId: string, platform: string, item: CollectionBatch['items'][number]) {
     const result = await client.query(
       `insert into collection_items
-       (workspace_id,platform,platform_item_id,creator_id,creator_name,title,description,source_url,published_at)
-       values ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+       (workspace_id,platform,platform_item_id,creator_id,creator_name,title,description,source_url,published_at,image_url)
+       values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
        on conflict (workspace_id,platform,platform_item_id) do update set
        creator_id=excluded.creator_id,creator_name=excluded.creator_name,title=excluded.title,
+       image_url=coalesce(excluded.image_url,collection_items.image_url),
        description=excluded.description,source_url=excluded.source_url,published_at=excluded.published_at,last_seen_at=now()
        returning id,(xmax=0) as created`,
       [this.workspaceId,platform,item.platformItemId,item.creatorId ?? '',item.creatorName ?? '',item.title,
-        item.description ?? '',item.sourceUrl,item.publishedAt ?? null],
+        item.description ?? '',item.sourceUrl,item.publishedAt ?? null,item.imageUrl ?? null],
     )
     await client.query(
       `insert into collection_source_items (source_id,item_id) values ($1,$2)

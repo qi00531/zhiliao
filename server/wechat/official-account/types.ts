@@ -10,6 +10,8 @@ export interface OfficialAccountArticle {
   notificationId: string
   position: number
   title: string
+  description?: string
+  imageUrl?: string | null
   sourceUrl: string
   publishedAt: Date
   receivedAt: Date
