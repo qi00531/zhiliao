@@ -3,3 +3,6 @@ dist/
 .env
 *.tsbuildinfo
 .worktrees/
+
+# Local message database
+message_0.db
