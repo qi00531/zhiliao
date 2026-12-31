@@ -106,6 +106,10 @@ describe('知了真实数据界面', () => {
     const request = server()
     const user = userEvent.setup()
     render(<App />)
+    expect(screen.queryByRole('button', { name: '设置目标' })).toBeNull()
+    await user.click(screen.getByRole('button', { name: '设置' }))
+    await user.click(screen.getByRole('checkbox', { name: '显示目标与任务链' }))
+    await user.click(screen.getByRole('button', { name: '看板' }))
     await user.click(screen.getByRole('button', { name: '设置目标' }))
     await user.type(screen.getByRole('textbox', { name: '目标内容' }), '准备春招')
     await user.click(screen.getByRole('button', { name: '保存' }))
@@ -142,12 +146,13 @@ describe('知了真实数据界面', () => {
     expect(await screen.findByText('信息变化检测')).toBeVisible()
   })
 
-  it('moves acknowledged information into 今天你已经知道', async () => {
+  it('moves acknowledged information into 随览', async () => {
     server([{ id: 'item-known', sourceId: 'source-1', sourceTitle: 'Example', title: '已读更新', url: 'https://example.com/known', summaryText: '具体内容', publishedAt: null, firstSeenAt: '2026-10-29T00:00:00Z', initialImport: false }])
     const user = userEvent.setup()
     render(<App />)
     await user.click(await screen.findByRole('button', { name: '知道了' }))
-    expect(within(screen.getByRole('complementary', { name: '今天你已经知道' })).getByText('已读更新')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: '随览' }))
+    expect(within(screen.getByRole('dialog', { name: '随览' })).getByText('已读更新')).toBeVisible()
     expect(screen.queryByRole('button', { name: '知道了' })).not.toBeInTheDocument()
     expect(JSON.parse(localStorage.getItem('zhiliao-known-items') || '[]')).toHaveLength(1)
   })
@@ -371,3 +376,7 @@ describe('知了真实数据界面', () => {
     expect(screen.getAllByTestId('source-connection')).toHaveLength(6)
   })
 })
+
+// jsdom does not implement the modal dialog methods.
+HTMLDialogElement.prototype.showModal ??= function () { this.open = true }
+HTMLDialogElement.prototype.close ??= function () { this.open = false }

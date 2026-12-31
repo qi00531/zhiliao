@@ -10,15 +10,16 @@ const items: RssItemDto[] = [
 ]
 
 describe('RSS homepage items', () => {
-  it('keeps summaries collapsed and distinguishes new from initial imports', async () => {
+  it('previews summaries and distinguishes new from initial imports', async () => {
     const user = userEvent.setup()
     render(<RssItems items={items} onEvidence={vi.fn()} />)
     const cards = screen.getAllByTestId('rss-item')
-    expect(within(cards[0]).getByText('新信息')).toBeVisible()
-    expect(within(cards[1]).getByText('首次导入')).toBeVisible()
+    expect(cards[0]).toHaveAccessibleName('新信息')
+    expect(cards[1]).toHaveAccessibleName('首次导入')
     expect(screen.getAllByText(/Example Feed/)).toHaveLength(2)
     expect(screen.getByRole('heading', { name: 'A real update' })).toBeVisible()
-    expect(screen.queryByText('Long feed summary')).not.toBeInTheDocument()
+    expect(screen.getByText('Long feed summary')).toBeVisible()
+    expect(within(cards[0]).getByRole('button', { name: '查看详情' })).toHaveAttribute('aria-expanded', 'false')
     await user.click(within(cards[0]).getByRole('button', { name: '查看详情' }))
     expect(screen.getByText('Long feed summary')).toBeVisible()
   })

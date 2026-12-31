@@ -18,9 +18,14 @@ app.once('browser-window-created', (_, win) => {
         await img.decode().catch(()=>{})
         return { source:node.dataset.source, title:node.querySelector('h2').textContent,
           href:node.querySelector('a').href, image:img.src, width:img.naturalWidth, summary:node.querySelector('p').textContent,
-          tags:Array.from(node.querySelectorAll('span'),s=>s.textContent) }
+          tags:Array.from(node.querySelectorAll('.reading-detail span'),s=>s.textContent) }
       }))`)
       assert.equal(cards.length, 3)
+      assert.equal(await run("document.querySelectorAll('.reading-card .stamp--covered i').length"), 3)
+      await run("document.querySelector('.reading-edge').click()")
+      assert.ok(await run("document.querySelector('.reading-drawer').open"))
+      await run("document.querySelector('.reading-close').click()")
+      if (process.env.BOARD_SCREENSHOT) require('node:fs').writeFileSync(process.env.BOARD_SCREENSHOT, (await win.webContents.capturePage()).resize({width:850}).toPNG())
       for (const row of rows) {
         const card = cards.find(c => c.source === row.source)
         assert.equal(card.title, row.title)

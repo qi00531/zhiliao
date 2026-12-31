@@ -13,8 +13,8 @@ describe('WechatMessages', () => {
     const onSource = vi.fn()
     render(<WechatMessages insights={insights} onSource={onSource} />)
 
-    expect(screen.getByText('行动')).toBeVisible()
-    expect(screen.getByText('需要知道')).toBeVisible()
+    expect(screen.getByRole('article', { name: '行动' })).toBeVisible()
+    expect(screen.getByRole('article', { name: '需要知道' })).toBeVisible()
     expect(screen.getByText('周五前提交材料')).toBeVisible()
     expect(screen.getByText('发送最终版本')).toBeVisible()
     expect(screen.getByText('查看来源 · 2 条')).toBeVisible()

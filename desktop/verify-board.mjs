@@ -105,7 +105,8 @@ try {
     main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:24px}
     h2{font-size:18px}a{color:inherit;text-decoration:none}a:hover{text-decoration:underline}
     .signal__meta,small{font-size:13px;color:#62776c;margin:12px 0}span{display:inline-block;margin-right:9px}
-    img{border-radius:8px}</style><h1>知了 · 三信源验收</h1>
+    *{box-sizing:border-box}main{display:block;max-width:600px}body{background:#f7f8f5}
+    ${await readFile('src/board/reading.css','utf8')}</style><h1>知了 · 三信源验收</h1>
     <small>每类一条。摘要依据视频简介、公众号导语或 RSS 摘要生成。点击标题或图片打开来源。</small>
     <main>${markup}</main></html>`
   if (live) {

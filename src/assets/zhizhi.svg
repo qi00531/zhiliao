@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 110 108" role="img" aria-label="知知，一只薄荷绿的小蝉">
+<defs><linearGradient id="shell" x2=".5" y2="1"><stop stop-color="#e3f9b6"/><stop offset="1" stop-color="#85ca9a"/></linearGradient></defs>
+<g stroke="#234b3b" stroke-width="3" stroke-linecap="round"><path d="M40 32Q40 16 31 13M68 32Q69 16 77 13" fill="none"/><g fill="#274a3f"><circle cx="30" cy="12" r="3.5"/><circle cx="78" cy="12" r="3.5"/><ellipse cx="42" cy="93" rx="7" ry="5"/><ellipse cx="69" cy="93" rx="7" ry="5"/></g>
+<path d="M32 51Q-3 66 7 90Q18 99 42 75M77 51Q111 65 103 89Q93 101 67 75" fill="#dcf6ef"/><path d="M11 87Q17 73 32 66M99 87Q89 71 76 66" stroke="#7db1a0" fill="none" stroke-width="2"/>
+<ellipse cx="55" cy="73" rx="26" ry="23" fill="#356650"/><ellipse cx="55" cy="78" rx="16" ry="15" fill="#fff6d6"/><path d="M21 48 Q21 22 54 22Q89 22 89 49Q91 70 55 71Q19 70 21 48Z" fill="url(#shell)"/>
+<path fill="none" stroke="#fffde0" stroke-width="4" d="M37 33Q43 29 51 29"/>
+<g fill="#9ddd9e"><ellipse cx="35" cy="74" rx="7" ry="8"/><ellipse cx="75" cy="74" rx="7" ry="8"/></g>
+<path d="M50 55Q55 61 60 55" fill="none" stroke-width="2.5"/></g>
+<g class="eye" fill="#182d28"><ellipse cx="36" cy="47" rx="6" ry="8"/><ellipse cx="74" cy="47" rx="6" ry="8"/><g fill="white"><circle cx="34" cy="44" r="2.4"/><circle cx="72" cy="44" r="2.4"/></g></g><g fill="#f4a18a"><ellipse cx="31" cy="58" rx="6" ry="3.5"/><ellipse cx="79" cy="58" rx="6" ry="3.5"/></g></svg>

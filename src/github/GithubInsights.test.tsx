@@ -22,13 +22,13 @@ describe('GithubInsights', () => {
 
     const cards = screen.getAllByTestId('github-insight')
     expect(cards).toHaveLength(2)
-    expect(within(cards[0]).getByText('行动')).toBeVisible()
+    expect(cards[0]).toHaveAccessibleName('行动')
     expect(within(cards[0]).getByText('octocat/test-repo · #7')).toBeVisible()
     expect(within(cards[0]).getByText('Fix the build')).toBeVisible()
     expect(within(cards[0]).getByText('Issue 已指派给你')).toBeVisible()
     expect(within(cards[0]).getByRole('button', { name: '查看来源 · 2 条' })).toBeVisible()
 
-    expect(within(cards[1]).getByText('需要知道')).toBeVisible()
+    expect(cards[1]).toHaveAccessibleName('需要知道')
     expect(within(cards[1]).getByText('octocat/test-repo')).toBeVisible()
     expect(within(cards[1]).getByText('Release 1.0.0')).toBeVisible()
     expect(within(cards[1]).getByRole('button', { name: '查看来源 · 1 条' })).toBeVisible()

@@ -17,7 +17,10 @@ it('keeps source, title, link, summary and tags aligned when an image fails', ()
     const card = link.closest('article')!
     const image = link.querySelector('img')!
     expect(image).toHaveAttribute('src', item.imageUrl!)
+    expect(image.parentElement).toHaveClass('stamp--covered')
     fireEvent.error(image)
+    expect(image.parentElement).not.toHaveClass('stamp--covered')
+    expect(card.querySelector('.stamp i')).toBeVisible()
     expect(image).not.toBeVisible()
     for (const text of [sourceLabels[item.source], item.title, item.summary!, item.tags[0]]) {
       expect(card).toHaveTextContent(text)
