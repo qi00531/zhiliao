@@ -12,3 +12,8 @@ release/
 message_0.db
 message_0.db-*
 local-private/
+
+# Local reference documents
+/深入理解-AI-Agent-李博杰-v1.2.pdf
+/知了.docx
+/论文.pdf
