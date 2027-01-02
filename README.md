@@ -1,10 +1,33 @@
-# 知了
+<p align="center">
+  <img src="docs/assets/zhiliao.svg" width="100%" alt="知了 Zhiliao · 收集信息，留住值得回看的内容。">
+</p>
 
-面向信息过载场景的个人信息秘书。当前提供统一信息接入、RSS 增量抓取、不可变快照、后台分析和用户确认后的主题知识沉淀。
+# 知了 · 桌面版
 
-从零理解模块、数据流、文件职责和验证方法：[全栈开发学习手册](docs/fullstack-learning-guide.md)。
+知了是一款个人信息助手。通过叠印卡片浏览标题、摘要与信源，点开来源核对原文，再把值得留存的内容保存到主题知识库。
 
-## 本地运行
+[桌面使用指南](desktop/README.md) · [信源配置](desktop/README.md#连接本机信源) · [开发手册](docs/fullstack-learning-guide.md) · [Web 版源码](https://github.com/qi00531/zhiliao/tree/main)
+
+## 启动桌面客户端
+
+使用 Node.js 22.12+ 和 npm，在项目根目录运行以下命令。
+
+```bash
+npm ci
+npm run desktop
+```
+
+Electron 在本机启动 Fastify 和 PGlite，无需单独启动 Docker 或 PostgreSQL。首次运行使用空资料库，收到真实内容后自动隐藏示例。Windows 打包可使用 `npm run desktop:win`，输出目录为 `release/`。
+
+- **紧急与稍后**　微信和 GitHub 中标记为行动的消息进入紧急栏，其他内容进入稍后。空栏自动隐藏。
+- **随览**　将鼠标移至右侧或点击随览，可回看已点过「知道了」的 RSS 条目。
+- **知知**　点击右下角的小蝉或按 `Ctrl / ⌘ + K` 接入信息。鼠标移至顶部可打开导航，在设置中开启目标与任务链。
+
+桌面端的信源配置与 Web 版独立。GitHub 中继尚未接入桌面端，三信源样本验证按需运行。详见[桌面端数据与功能](desktop/README.md#数据与功能)。
+
+## Web 服务开发
+
+以下命令用于运行本分支的独立 Web 服务。仅使用桌面客户端时可以跳过。
 
 需要 Node.js 20+、npm 和 Docker。复制环境变量并启动 PostgreSQL：
 
@@ -114,7 +137,7 @@ TEST_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:5432/zhiliao_test npm
 - “设置”：集中管理 RSS 抓取频率、暂停和重试；微信显示本地群聊同步状态，并提供精简的公众号状态、选择和完整文章来源档案；GitHub 显示连接状态、授权仓库数、管理授权仓库和断开连接，异常时才展开“连接详情”。
 - “接入信息”：顶部入口、右下角或 `Ctrl/Command + K` 接入文字、链接和文件。
 
-海报行动、模拟消息、模拟知识和模拟问答已移除。页面不会用本地假数据代替尚未完成的后端能力。
+海报行动、模拟消息、模拟知识和模拟问答已移除。空库首页的示例内容有明确标记。
 
 微信的真实 WAL 增量尚未完成端到端验证。已通过隔离 PostgreSQL 验证授权群消息入库、去重及只读 API；未配置经审查的本地解密 helper 时，`npm run wechat:once` 会明确失败，页面不会显示伪造的微信消息。
 

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-labelledby="title">
+  <title id="title">知了 ZHILIAO · 个人信息助手</title>
+  <defs>
+    <linearGradient id="forest"><stop stop-color="#102e2b"/><stop offset="1" stop-color="#20534a"/></linearGradient>
+    <radialGradient id="glow"><stop stop-color="#bada92" stop-opacity=".25"/><stop offset="1" stop-color="#8dd8ba" stop-opacity="0"/></radialGradient>
+    <g id="rings" fill="none" stroke="#b9e5bc" stroke-width=".8">
+      <circle r="144"/><circle r="163"/><circle r="182"/><circle r="201"/><circle r="220"/>
+    </g>
+    <g id="wing" stroke="#d2ecb8" stroke-linejoin="round">
+      <path fill="#82c6a2" fill-opacity=".18" d="M13-35Q95-6 134 75C154 120 113 123 74 95Q24 60 13-35Z"/>
+      <path fill="#163e38" d="M12-47C65-78 175-45 220-5C244 17 208 56 156 54C87 51 35 10 12-47Z"/>
+      <path fill="#8ccfa6" fill-opacity=".2" d="M12-47Q113-68 213-4L167 34 109 15 57-15Z"/>
+      <path fill="none" stroke-width="1.2" d="M13-46L57-15 109 15 167 34 213-4Q113-68 13-46L103-22 152-11 213-4M57-15L103-22 129-42 165-38M109 15L152-11 175-24M167 34L156 54M183 21L195 46M200 7L222 24M38-1L92 80 130 69M92 80L91 105M60 21L114 73 121 112"/>
+    </g>
+  </defs>
+  <rect width="1200" height="320" rx="18" fill="url(#forest)"/>
+  <g transform="translate(885 160)">
+    <circle r="325" fill="url(#glow)"/>
+    <use xlink:href="#rings" opacity=".32"/>
+    <use xlink:href="#rings" transform="scale(1.55)" opacity=".19"/>
+    <use xlink:href="#rings" transform="scale(2.4)" opacity=".1"/>
+    <g transform="rotate(-12)" stroke-width="2">
+      <use xlink:href="#wing"/><use xlink:href="#wing" transform="scale(-1 1)"/>
+      <g stroke="#e2efb9" fill="#123833">
+        <path d="M-25-27Q-26 49 0 96Q26 49 25-27Z"/>
+        <path d="M-22 8Q0 24 22 8M-20 26Q0 42 20 26M-16 45Q0 59 16 45M-11 64Q0 73 11 64M-7-67Q-11-91-35-98M7-67Q11-91 35-98" fill="none"/>
+        <rect x="-29" y="-68" width="58" height="72" rx="26"/>
+        <path d="M-28-43Q0-28 28-43L0-9Z" fill="#97c995"/>
+      </g>
+      <g fill="#f8c776"><circle cx="-26" cy="-60" r="8"/><circle cx="26" cy="-60" r="8"/></g>
+    </g>
+  </g>
+  <g font-family="Arial,sans-serif" fill="#f5f7e8">
+    <path d="M80 71h36" stroke="#f8c776" stroke-width="3"/>
+    <text x="132" y="77" font-size="17" letter-spacing="6">ZHILIAO</text>
+    <text x="74" y="190" font-size="94" font-family="Noto Serif CJK SC,Songti SC,serif" font-weight="bold" letter-spacing="12">知了</text>
+    <text x="80" y="253" font-size="25" fill="#d1e5d7" letter-spacing="3">收集信息，留住值得回看的内容。</text>
+  </g>
+</svg>

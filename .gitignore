@@ -7,3 +7,8 @@ dist/
 .vercel
 .neon
 release/
+
+# Local message database and private desktop data
+message_0.db
+message_0.db-*
+local-private/
